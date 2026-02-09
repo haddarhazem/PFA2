@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import 'core/theme/app_theme.dart';
+import 'package:invoice_scanner/core/theme/app_theme.dart';
+import 'package:invoice_scanner/features/auth/screens/login_screen.dart';
+import 'package:invoice_scanner/features/auth/screens/signup_screen.dart';
+import 'package:invoice_scanner/features/auth/screens/forgot_password_screen.dart';
 import 'features/dashboard/screens/dashboard_screen.dart';
 
 void main() {
@@ -14,8 +17,19 @@ class InvoiceApp extends StatelessWidget {
     return MaterialApp(
       title: 'Invoice Scanner',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme, 
-      home: const DashboardScreen(),
+      theme: AppTheme.lightTheme,
+
+      // ============================================
+      // ROUTING SETUP
+      // ============================================
+      initialRoute: '/login', // Start with login
+
+      routes: {
+        '/login': (context) => const LoginScreen(),
+        '/signup': (context) => const SignupScreen(),
+        '/forgot-password': (context) => const ForgotPasswordScreen(),
+        '/dashboard': (context) => const DashboardScreen(),
+      },
     );
   }
 }

@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
+import 'package:invoice_scanner/core/theme/app_colors.dart';
+import 'package:invoice_scanner/services/file_upload_service.dart';
 
 class UploadOptionsSheet extends StatefulWidget {
   const UploadOptionsSheet({super.key});
@@ -8,7 +10,7 @@ class UploadOptionsSheet extends StatefulWidget {
   static void show(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent, // Important for the floating look
+      backgroundColor: Colors.transparent,
       builder: (_) => const UploadOptionsSheet(),
     );
   }
@@ -17,26 +19,26 @@ class UploadOptionsSheet extends StatefulWidget {
   State<UploadOptionsSheet> createState() => _UploadOptionsSheetState();
 }
 
-class _UploadOptionsSheetState extends State<UploadOptionsSheet> with SingleTickerProviderStateMixin {
+class _UploadOptionsSheetState extends State<UploadOptionsSheet>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
+  final FileUploadService _uploadService = FileUploadService();
 
   @override
   void initState() {
     super.initState();
-    // 1. Setup the "Pop" Animation
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
 
-    // Elastic curve gives it that "bouncy" fluid feel
     _scaleAnimation = CurvedAnimation(
       parent: _controller,
       curve: Curves.elasticOut,
     );
 
-    _controller.forward(); // Start animation immediately
+    _controller.forward();
   }
 
   @override
@@ -45,11 +47,113 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet> with SingleTick
     super.dispose();
   }
 
+  // ============================================
+  // FILE HANDLING METHODS
+  // ============================================
+
+  /// Handle camera scan
+  Future<void> _handleCamera() async {
+    Navigator.pop(context); // Close sheet first
+
+    final File? imageFile = await _uploadService.pickFromCamera(context);
+
+    if (imageFile != null) {
+      // TODO: Navigate to preview/processing screen
+      _handlePickedFile(imageFile, 'Camera');
+    }
+  }
+
+  /// Handle gallery selection
+  Future<void> _handleGallery() async {
+    Navigator.pop(context); // Close sheet first
+
+    final File? imageFile = await _uploadService.pickFromGallery(context);
+
+    if (imageFile != null) {
+      // TODO: Navigate to preview/processing screen
+      _handlePickedFile(imageFile, 'Gallery');
+    }
+  }
+
+  /// Handle PDF file selection
+  Future<void> _handleFiles() async {
+    Navigator.pop(context); // Close sheet first
+
+    final File? pdfFile = await _uploadService.pickPDF(context);
+
+    if (pdfFile != null) {
+      // TODO: Navigate to PDF preview/processing screen
+      _handlePickedFile(pdfFile, 'Files');
+    }
+  }
+
+  /// Process the picked file
+  void _handlePickedFile(File file, String source) {
+    // Get file info
+    final fileSize = _uploadService.getFileSize(file);
+    final fileExtension = _uploadService.getFileExtension(file);
+
+    // Show confirmation (temporary - replace with navigation to preview screen)
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('File picked from $source'),
+            Text(
+              'Size: $fileSize | Type: $fileExtension',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+        backgroundColor: AppColors.success,
+        duration: const Duration(seconds: 3),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'PROCESS',
+          textColor: Colors.white,
+          onPressed: () {
+            // TODO: Navigate to invoice processing screen
+            _processInvoice(file);
+          },
+        ),
+      ),
+    );
+
+    // Log for debugging
+    debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    debugPrint('📄 FILE PICKED:');
+    debugPrint('   Source: $source');
+    debugPrint('   Path: ${file.path}');
+    debugPrint('   Size: $fileSize');
+    debugPrint('   Type: $fileExtension');
+    debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+  }
+
+  /// Process the invoice (upload to backend, extract data, etc.)
+  void _processInvoice(File file) {
+    // TODO: Implement invoice processing logic:
+    // 1. Upload file to backend
+    // 2. Run OCR/text extraction
+    // 3. Parse invoice data
+    // 4. Navigate to review screen
+
+    debugPrint('🔄 Processing invoice: ${file.path}');
+
+    // Example: Navigate to processing screen (create this later)
+    // Navigator.pushNamed(
+    //   context,
+    //   '/invoice-processing',
+    //   arguments: {'file': file},
+    // );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(24),
-      height: 250, // Compact height
+      height: 250,
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -77,37 +181,28 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet> with SingleTick
           ScaleTransition(
             scale: _scaleAnimation,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround, // Space them evenly
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildOption(
                   context,
                   icon: Icons.camera_alt_rounded,
-                  color: AppColors.primary, // Magenta
+                  color: AppColors.primary,
                   label: "Scan",
-                  onTap: () {
-                    Navigator.pop(context);
-                    print("Camera Logic");
-                  },
+                  onTap: _handleCamera, // ✅ Real functionality
                 ),
                 _buildOption(
                   context,
                   icon: Icons.image_rounded,
                   color: Colors.purple,
                   label: "Gallery",
-                  onTap: () {
-                    Navigator.pop(context);
-                    print("Gallery Logic");
-                  },
+                  onTap: _handleGallery, // ✅ Real functionality
                 ),
                 _buildOption(
                   context,
                   icon: Icons.folder_rounded,
                   color: Colors.blue,
                   label: "Files",
-                  onTap: () {
-                    Navigator.pop(context);
-                    print("File Logic");
-                  },
+                  onTap: _handleFiles, // ✅ Real functionality
                 ),
               ],
             ),
@@ -117,25 +212,28 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet> with SingleTick
     );
   }
 
-  // Helper for the Vertical Icon + Label layout
-  Widget _buildOption(BuildContext context, {required IconData icon, required Color color, required String label, required VoidCallback onTap}) {
+  Widget _buildOption(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+    required String label,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // The Big Circle Icon
           Container(
             height: 60,
             width: 60,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1), // Soft background
+              color: color.withOpacity(0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: color, size: 30),
           ),
           const SizedBox(height: 8),
-          // The Label
           Text(
             label,
             style: const TextStyle(

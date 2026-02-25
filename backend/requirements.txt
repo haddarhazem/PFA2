@@ -1,0 +1,23 @@
+#Web framework
+fastapi==0.110.0
+uvicorn[standard]==0.27.1
+
+#Databaase: PostgreSQL
+sqlalchemy==2.0.27
+asyncpg==0.29.0
+
+#Authentication 
+passlib[bcrypt]==1.7.4
+PyJWT==2.8.0
+
+#Firebase 
+firebase-admin==6.4.0
+
+#Configuration 
+python-dotenv==1.0.1
+
+#File uploads support
+python-multipart==0.0.9
+
+#Logging and utilities
+pydantic==2.6.1

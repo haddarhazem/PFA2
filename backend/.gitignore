@@ -1,0 +1,41 @@
+# ── Python ──
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ── Virtual Environment ──
+venv/
+.venv/
+env/
+
+# ── Environment Variables ──
+.env
+.env.local
+.env.production
+
+# ── Firebase (NEVER commit) ──
+*serviceAccountKey*.json
+*firebase-adminsdk*.json
+firebase-service-account.json
+
+# ── IDE ──
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── OS ──
+.DS_Store
+Thumbs.db
+
+# ── Docker Volumes ──
+postgres_data/
+
+# ── Test / Coverage ──
+.coverage
+htmlcov/
+.pytest_cache/

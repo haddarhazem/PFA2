@@ -1,23 +1,31 @@
-#Web framework
-fastapi==0.110.0
-uvicorn[standard]==0.27.1
+# ── Core Framework ──
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
 
-#Databaase: PostgreSQL
-sqlalchemy==2.0.27
-asyncpg==0.29.0
+# ── Settings Management ──
+pydantic[email-validator]==2.10.4
+pydantic-settings==2.7.1
 
-#Authentication 
+# ── Database (PostgreSQL) — will be used in SCRUM-31 ──
+sqlalchemy[asyncio]==2.0.36
+asyncpg==0.30.0
+alembic==1.14.1
+
+# ── Authentication — will be used in SCRUM-34 ──
+python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
-PyJWT==2.8.0
+bcrypt==4.2.1
 
-#Firebase 
-firebase-admin==6.4.0
+# ── Firebase — will be used in SCRUM-38 ──
+firebase-admin==6.6.0
 
-#Configuration 
+# ── File Upload ──
+python-multipart==0.0.19
+
+# ── Environment Variables ──
 python-dotenv==1.0.1
 
-#File uploads support
-python-multipart==0.0.9
-
-#Logging and utilities
-pydantic==2.6.1
+# ── Testing — will be used in SCRUM-49 ──
+pytest==8.3.4
+pytest-asyncio==0.25.0
+httpx==0.28.1

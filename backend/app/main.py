@@ -4,7 +4,8 @@ from contextlib import asynccontextmanager
 
 from app.config import settings
 from app.utils.logger import logger
-
+from app.database import init_db, close_db, async_session_factory
+from sqlalchemy import text
 
 # ── Lifespan (startup & shutdown events) ──
 @asynccontextmanager
@@ -14,14 +15,15 @@ async def lifespan(app: FastAPI):
     logger.info("📌 Environment: %s", settings.APP_ENV)
     logger.info("🐘 Database host: %s", settings.POSTGRES_HOST)
 
-    # TODO: (T1.2) Initialize database connection pool
+
+    await init_db()
     # TODO: (T3.1) Initialize Firebase Admin SDK
 
     yield
 
     # Shutdown
     logger.info("🛑 Shutting down %s...", settings.APP_NAME)
-    # TODO: (T1.2) Close database connection pool
+    await close_db()
 
 
 # ── Create FastAPI App ──
@@ -59,8 +61,18 @@ app.add_middleware(
 )
 async def health_check():
     """Check if the API is running."""
+    db_status = "unhealthy"
+    
+    try:
+        async with async_session_factory() as session:
+            await session.execute(text("SELECT 1"))
+            db_status = "healthy"
+    except Exception as e:
+        logger.error("❌ Database health check failed: %s", str(e))
+        db_status = f"unhealthy: {str(e)}"
     return {
         "status": "healthy",
         "app_name": settings.APP_NAME,
         "environment": settings.APP_ENV,
+        "database": db_status,
     }

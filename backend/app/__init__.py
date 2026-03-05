@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from app.config import settings
 from app.utils.logger import logger
+from app.database import Base
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -12,7 +13,7 @@ async def lifespan(app: FastAPI):
     logger.info("📌 Environment: %s", settings.APP_ENV)
     logger.info("🐘 Database: %s", settings.POSTGRES_HOST)
 
-    #TODO: (SCRUM-31) Initialize database connection pool
+    __all__ = ["Base"]  
     #TODO: (SCRUM-38) Initialize Firebase Admin SDK
 
     yield

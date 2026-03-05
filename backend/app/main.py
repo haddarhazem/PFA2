@@ -1,11 +1,13 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+from sqlalchemy import text
 
 from app.config import settings
 from app.utils.logger import logger
 from app.database import init_db, close_db, async_session_factory
-from sqlalchemy import text
+from app.models import Base, User
+
 
 # ── Lifespan (startup & shutdown events) ──
 @asynccontextmanager
@@ -17,6 +19,7 @@ async def lifespan(app: FastAPI):
 
 
     await init_db()
+
     # TODO: (T3.1) Initialize Firebase Admin SDK
 
     yield
@@ -48,8 +51,8 @@ app.add_middleware(
 
 
 # ── Register Routers ──
-# TODO: (T1.4) app.include_router(auth_router, prefix="/api/v1/auth", tags=["Auth"])
-# TODO: (T3.4) app.include_router(invoices_router, prefix="/api/v1/invoices", tags=["Invoices"])
+# TODO: (SCRUM-33) app.include_router(auth_router, prefix="/api/v1/auth", tags=["Auth"])
+# TODO: (SCRUM-45) app.include_router(invoices_router, prefix="/api/v1/invoices", tags=["Invoices"])
 
 
 # ── Health Check ──

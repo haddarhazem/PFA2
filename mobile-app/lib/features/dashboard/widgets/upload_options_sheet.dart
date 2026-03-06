@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/services/file_upload_service.dart';
+import 'package:invoice_scanner/services/firebase_storage_service.dart'; // ⭐ NEW
+import 'package:uuid/uuid.dart'; // ⭐ NEW
 
 class UploadOptionsSheet extends StatefulWidget {
   const UploadOptionsSheet({super.key});
@@ -24,6 +26,9 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
   final FileUploadService _uploadService = FileUploadService();
+  final FirebaseStorageService _firebaseStorage =
+      FirebaseStorageService(); // ⭐ NEW
+  final _uuid = const Uuid(); // ⭐ NEW
 
   @override
   void initState() {
@@ -58,7 +63,6 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
     final File? imageFile = await _uploadService.pickFromCamera(context);
 
     if (imageFile != null) {
-      // TODO: Navigate to preview/processing screen
       _handlePickedFile(imageFile, 'Camera');
     }
   }
@@ -70,7 +74,6 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
     final File? imageFile = await _uploadService.pickFromGallery(context);
 
     if (imageFile != null) {
-      // TODO: Navigate to preview/processing screen
       _handlePickedFile(imageFile, 'Gallery');
     }
   }
@@ -82,44 +85,15 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
     final File? pdfFile = await _uploadService.pickPDF(context);
 
     if (pdfFile != null) {
-      // TODO: Navigate to PDF preview/processing screen
       _handlePickedFile(pdfFile, 'Files');
     }
   }
 
-  /// Process the picked file
-  void _handlePickedFile(File file, String source) {
+  /// Process the picked file and upload to Firebase
+  Future<void> _handlePickedFile(File file, String source) async {
     // Get file info
     final fileSize = _uploadService.getFileSize(file);
     final fileExtension = _uploadService.getFileExtension(file);
-
-    // Show confirmation (temporary - replace with navigation to preview screen)
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('File picked from $source'),
-            Text(
-              'Size: $fileSize | Type: $fileExtension',
-              style: const TextStyle(fontSize: 12),
-            ),
-          ],
-        ),
-        backgroundColor: AppColors.success,
-        duration: const Duration(seconds: 3),
-        behavior: SnackBarBehavior.floating,
-        action: SnackBarAction(
-          label: 'PROCESS',
-          textColor: Colors.white,
-          onPressed: () {
-            // TODO: Navigate to invoice processing screen
-            _processInvoice(file);
-          },
-        ),
-      ),
-    );
 
     // Log for debugging
     debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
@@ -129,24 +103,100 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
     debugPrint('   Size: $fileSize');
     debugPrint('   Type: $fileExtension');
     debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+
+    // Show loading dialog
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      // TODO: Get actual user ID from your auth system
+      const String userId = 'user_123'; // ⭐ Replace with real user ID later
+
+      // Generate unique invoice ID
+      final String invoiceId = _uuid.v4();
+
+      // Upload to Firebase Storage
+      final String imageUrl = await _firebaseStorage.uploadInvoiceImage(
+        userId: userId,
+        invoiceId: invoiceId,
+        file: file,
+      );
+
+      debugPrint('✅ Firebase upload successful!');
+      debugPrint('📄 Invoice ID: $invoiceId');
+      debugPrint('🔗 Image URL: $imageUrl');
+
+      // Close loading dialog
+      if (context.mounted) Navigator.pop(context);
+
+      // Show success message
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('✅ Uploaded from $source'),
+                const SizedBox(height: 4),
+                Text(
+                  'Size: $fileSize | Type: $fileExtension',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                Text(
+                  'Invoice ID: $invoiceId',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+            backgroundColor: AppColors.success,
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(
+              label: 'VIEW',
+              textColor: Colors.white,
+              onPressed: () {
+                // TODO: Navigate to invoice details
+                debugPrint('View invoice: $invoiceId');
+              },
+            ),
+          ),
+        );
+      }
+
+      // TODO: Send metadata to FastAPI backend
+      // await InvoiceApiService().createInvoice(
+      //   userId: userId,
+      //   invoiceId: invoiceId,
+      //   imageUrl: imageUrl,
+      // );
+    } catch (e) {
+      // Close loading dialog
+      if (context.mounted) Navigator.pop(context);
+
+      // Show error message
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Upload failed: $e'),
+            backgroundColor: AppColors.error,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+
+      debugPrint('❌ Upload error: $e');
+    }
   }
 
-  /// Process the invoice (upload to backend, extract data, etc.)
+  /// Process the invoice (kept for future use)
   void _processInvoice(File file) {
-    // TODO: Implement invoice processing logic:
-    // 1. Upload file to backend
-    // 2. Run OCR/text extraction
-    // 3. Parse invoice data
-    // 4. Navigate to review screen
-
+    // This method is now integrated into _handlePickedFile
+    // Keeping it here for backward compatibility
     debugPrint('🔄 Processing invoice: ${file.path}');
-
-    // Example: Navigate to processing screen (create this later)
-    // Navigator.pushNamed(
-    //   context,
-    //   '/invoice-processing',
-    //   arguments: {'file': file},
-    // );
   }
 
   @override
@@ -188,21 +238,21 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
                   icon: Icons.camera_alt_rounded,
                   color: AppColors.primary,
                   label: "Scan",
-                  onTap: _handleCamera, // ✅ Real functionality
+                  onTap: _handleCamera,
                 ),
                 _buildOption(
                   context,
                   icon: Icons.image_rounded,
                   color: Colors.purple,
                   label: "Gallery",
-                  onTap: _handleGallery, // ✅ Real functionality
+                  onTap: _handleGallery,
                 ),
                 _buildOption(
                   context,
                   icon: Icons.folder_rounded,
                   color: Colors.blue,
                   label: "Files",
-                  onTap: _handleFiles, // ✅ Real functionality
+                  onTap: _handleFiles,
                 ),
               ],
             ),

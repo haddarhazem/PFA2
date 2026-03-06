@@ -3,12 +3,12 @@ fastapi==0.115.6
 uvicorn[standard]==0.34.0
 
 # ── Settings Management ──
-pydantic[email-validator]==2.10.4
+pydantic[email-validator]==2.12.5
 pydantic-settings==2.7.1
 
 # ── Database (PostgreSQL) — will be used in SCRUM-31 ──
 sqlalchemy[asyncio]==2.0.36
-asyncpg==0.30.0
+asyncpg==0.31.0
 alembic==1.14.1
 
 # ── Authentication — will be used in SCRUM-34 ──
@@ -18,7 +18,7 @@ pydantic[email]
 bcrypt==4.2.1
 
 # ── Firebase — will be used in SCRUM-38 ──
-firebase-admin==6.6.0
+firebase-admin==6.5.0
 
 # ── File Upload ──
 python-multipart==0.0.19

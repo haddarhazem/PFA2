@@ -39,3 +39,7 @@ postgres_data/
 .coverage
 htmlcov/
 .pytest_cache/
+
+# Firebase credentials
+credentials/
+!docker-compose.yml

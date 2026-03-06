@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "314585114155",
+    "project_id": "invoice-scanner-664cc",
+    "storage_bucket": "invoice-scanner-664cc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:314585114155:android:d9a4a12684fe2ab08eac6e",
+        "android_client_info": {
+          "package_name": "com.example.invoice_scanner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPsO4aeB2KjJVuAfS7MLWoAW0VwQE8G_k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -8,6 +8,9 @@ from app.utils.logger import logger
 from app.database import init_db, close_db, async_session_factory
 from app.models import Base, User
 
+from app.firebase_config import FirebaseConfig
+from app.utils.logger import logger
+
 
 # ── Lifespan (startup & shutdown events) ──
 @asynccontextmanager
@@ -17,10 +20,15 @@ async def lifespan(app: FastAPI):
     logger.info("📌 Environment: %s", settings.APP_ENV)
     logger.info("🐘 Database host: %s", settings.POSTGRES_HOST)
 
-
     await init_db()
 
-    # TODO: (T3.1) Initialize Firebase Admin SDK
+    # Initialize Firebase
+    try:
+        FirebaseConfig.initialize()
+        logger.info("✅ Firebase Admin SDK initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize Firebase: {e}")
+        raise
 
     yield
 

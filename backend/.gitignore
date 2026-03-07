@@ -17,7 +17,7 @@ env/
 .env.local
 .env.production
 
-# ── Firebase (NEVER commit) ──
+# ── Firebase ──
 *serviceAccountKey*.json
 *firebase-adminsdk*.json
 firebase-service-account.json

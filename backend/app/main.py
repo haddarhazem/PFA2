@@ -1,3 +1,12 @@
+# ============================================
+# LOAD ENVIRONMENT VARIABLES FIRST
+# ============================================
+from dotenv import load_dotenv
+load_dotenv()  # Load .env file
+
+# Now import everything else
+
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
@@ -10,6 +19,9 @@ from app.models import Base, User
 
 from app.firebase_config import FirebaseConfig
 from app.utils.logger import logger
+
+from app.routers import invoices
+
 
 
 # ── Lifespan (startup & shutdown events) ──
@@ -46,6 +58,8 @@ app = FastAPI(
     redoc_url="/redoc" if settings.DEBUG else None,
     lifespan=lifespan,
 )
+
+app.include_router(invoices.router, prefix="/api/v1")
 
 
 # ── CORS Middleware ──

@@ -87,3 +87,4 @@ async def close_db() -> None:
     logger.info("🔌 Closing database connection pool...")
     await engine.dispose()
     logger.info("✅ Database connection pool closed.")
+

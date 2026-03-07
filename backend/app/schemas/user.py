@@ -1,8 +1,9 @@
+import re
 import uuid
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 
 
 # ── Request: Register ──
@@ -19,16 +20,58 @@ class UserCreate(BaseModel):
     )
     first_name: str = Field(
         ...,
-        min_length=1,
+        min_length=2,
         max_length=100,
         examples=["John"],
+        description="First name, 2-100 characters",
     )
     last_name: str = Field(
         ...,
-        min_length=1,
+        min_length=2,
         max_length=100,
         examples=["Doe"],
+        description="Last name, 2-100 characters",
     )
+
+    # ── Validators ──
+    @field_validator("first_name", "last_name")
+    @classmethod
+    def validate_name   (cls, v: str,info) -> str:
+        """trim whitespace and validate length."""
+        v=v.strip()
+        if len(v) < 2:
+            raise ValueError(f"{info.field_name} must be at least 2 characters")
+        return v
+    
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        return v.strip().lower()
+    
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        if not re.search(r"[A-Z]",v):
+            raise ValueError(
+                "Password must contain at least 8 characters, one uppercase, "
+                "one lowercase, one digit, and one special character"
+            )
+        if not re.search(r"[a-z]",v):
+            raise ValueError(
+                "Password must contain at least 8 characters, one uppercase, "
+                "one lowercase, one digit, and one special character"
+            )
+        if not re.search(r"\d",v):
+            raise ValueError(
+                "Password must contain at least 8 characters, one uppercase, "
+                "one lowercase, one digit, and one special character"
+            )
+        if not re.search(r"[!@#$%^&*(),.?\":{}|<>]",v):
+            raise ValueError(
+                "Password must contain at least 8 characters, one uppercase, "
+                "one lowercase, one digit, and one special character"
+            )
+        return v
 
 
 # ── Request: Login ──
@@ -38,7 +81,6 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1)
 
-
 # ── Request: Update Profile ──
 class UserUpdate(BaseModel):
     """Schema for updating user profile."""
@@ -46,6 +88,18 @@ class UserUpdate(BaseModel):
     first_name: Optional[str] = Field(None, min_length=1, max_length=100)
     last_name: Optional[str] = Field(None, min_length=1, max_length=100)
     email: Optional[EmailStr] = None
+
+# ── Response: Register Success ──
+class RegisterResponse(BaseModel):
+    """Schema for registration response."""
+
+    user_id: uuid.UUID
+    email: str
+    first_name: str
+    last_name: str
+    message: str = "Registration successful"
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ── Response: User Info (returned by API) ──

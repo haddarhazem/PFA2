@@ -2,10 +2,7 @@
 # LOAD ENVIRONMENT VARIABLES FIRST
 # ============================================
 from dotenv import load_dotenv
-load_dotenv()  # Load .env file
-
-# Now import everything else
-
+load_dotenv()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,13 +12,9 @@ from sqlalchemy import text
 from app.config import settings
 from app.utils.logger import logger
 from app.database import init_db, close_db, async_session_factory
-from app.models import Base, User
-
-from app.firebase_config import FirebaseConfig
-from app.utils.logger import logger
-
+from app.models import Base, User  # noqa: F401
+from app.routers.auth import router as auth_router
 from app.routers import invoices
-
 
 
 # ── Lifespan (startup & shutdown events) ──
@@ -34,13 +27,15 @@ async def lifespan(app: FastAPI):
 
     await init_db()
 
-    # Initialize Firebase
+    # Initialize Firebase (non-blocking)
     try:
+        from app.firebase_config import FirebaseConfig
         FirebaseConfig.initialize()
         logger.info("✅ Firebase Admin SDK initialized")
+    except FileNotFoundError as e:
+        logger.warning("⚠️ Firebase not configured: %s (invoice features disabled)", e)
     except Exception as e:
-        logger.error(f"Failed to initialize Firebase: {e}")
-        raise
+        logger.warning("⚠️ Firebase initialization failed: %s (invoice features disabled)", e)
 
     yield
 
@@ -59,9 +54,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.include_router(invoices.router, prefix="/api/v1")
-
-
 # ── CORS Middleware ──
 app.add_middleware(
     CORSMiddleware,
@@ -71,10 +63,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
 # ── Register Routers ──
-# TODO: (SCRUM-33) app.include_router(auth_router, prefix="/api/v1/auth", tags=["Auth"])
-# TODO: (SCRUM-45) app.include_router(invoices_router, prefix="/api/v1/invoices", tags=["Invoices"])
+app.include_router(auth_router, prefix="/api/v1/auth", tags=["Auth"])
+app.include_router(invoices.router, prefix="/api/v1")
 
 
 # ── Health Check ──
@@ -85,9 +76,9 @@ app.add_middleware(
     response_description="Returns the status of the API",
 )
 async def health_check():
-    """Check if the API is running."""
+    """Check if the API and database are running."""
     db_status = "unhealthy"
-    
+
     try:
         async with async_session_factory() as session:
             await session.execute(text("SELECT 1"))
@@ -95,6 +86,7 @@ async def health_check():
     except Exception as e:
         logger.error("❌ Database health check failed: %s", str(e))
         db_status = f"unhealthy: {str(e)}"
+
     return {
         "status": "healthy",
         "app_name": settings.APP_NAME,

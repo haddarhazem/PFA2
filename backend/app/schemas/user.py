@@ -81,6 +81,11 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1)
 
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        return v.strip().lower()
+
 # ── Request: Update Profile ──
 class UserUpdate(BaseModel):
     """Schema for updating user profile."""
@@ -125,6 +130,18 @@ class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    message: str = "Login successful"
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "exemple": {
+                "access_token":"eyJhbGciOiJIUzI1NiIs...",
+                "refresh_token":"eyJhbGciOiJIUzI1NiIs...",
+                "token_type":"bearer",
+                "message":"Login successful",
+            }
+        }
+    )
 
 
 # ── Internal: Token Payload ──

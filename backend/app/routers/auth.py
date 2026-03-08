@@ -1,16 +1,20 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import OperationalError
 
 from app.database import get_db
-from app.schemas.user import (UserCreate, 
+from app.models.user import User
+from app.schemas.user import (
+    UserCreate, 
     RegisterResponse, 
     UserLogin, 
     TokenResponse,
+    RefreshTokenRequest,
+    RefreshTokenResponse
 )
-from app.schemas.user import UserCreate, RegisterResponse
-from app.services.user_service import authenticate_user, get_user_by_email, create_user
-from app.utils.jwt import create_access_token, create_refresh_token
+from app.services.user_service import authenticate_user, get_user_by_email, create_user, authenticate_user
+from app.utils.jwt import create_access_token, create_refresh_token, verify_refresh_token
 from app.utils.logger import logger
 
 router = APIRouter()
@@ -108,6 +112,89 @@ async def login(
         raise
     except Exception as e:
         logger.error("❌ Login failed: %s", str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Service temporarily unavailable",
+        )
+
+# ── POST /refresh ──
+@router.post(
+    "/refresh",
+    response_model=RefreshTokenResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Refresh access token using a valid refresh token",
+    responses={
+        200: {"description": "New access token issued"},
+        401: {"description": "Invalid or expired refresh token"},
+        503: {"description": "Service temporarily unavailable"},
+    },
+)
+async def refresh_token(
+    token_data: RefreshTokenRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Issue a new access token using a valid refresh token.
+
+    - Validates the refresh token signature and expiry.
+    - Rejects access tokens used as refresh tokens.
+    - Verifies the user still exists and is active.
+    - Returns a new access token (15 min).
+    """
+    try:
+        # Decode and verify it's a refresh token
+        try:
+            payload = verify_refresh_token(token_data.refresh_token)
+        except ValueError as e:
+            logger.debug("🔒 Refresh rejected: %s", str(e))
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired refresh token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        # Extract user info from token
+        user_id = payload.get("sub")
+        
+        # Verify user still exists and is active
+        from sqlalchemy import select
+        from app.models.user import User
+
+        result = await db.execute(select(User).where(User.id == user_id))
+        user = result.scalar_one_or_none()
+
+        if user is None:
+            logger.debug("🔒 Refresh rejected: user %s not found", user_id)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired refresh token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        if not user.is_active:
+            logger.debug("🔒 Refresh rejected: user %s is inactive", user_id)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired refresh token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+
+        # Generate new access token
+        new_access_token = create_access_token(
+            user_id=str(user.id),
+            role=user.role,
+        )
+
+        logger.info("🔑 Access token refreshed for user: %s", user.email)
+
+        return RefreshTokenResponse(
+            access_token=new_access_token,
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("❌ Token refresh failed: %s", str(e))
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service temporarily unavailable",

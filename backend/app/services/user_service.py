@@ -1,9 +1,11 @@
+from typing import Optional
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
 from app.schemas.user import UserCreate
-from app.utils.password import hash_password
+from app.utils.password import hash_password, verify_password
 from app.utils.logger import logger
 
 
@@ -30,3 +32,20 @@ async def create_user(db: AsyncSession, user_data: UserCreate) -> User:
 
     logger.info("✅ User created: %s (id=%s)", new_user.email, new_user.id)
     return new_user
+
+async def authenticate_user(
+        db: AsyncSession, 
+        email: str, 
+        password: str) -> Optional[User]:
+    user = await get_user_by_email(db, email)
+    if user is None:
+        logger.debug("🔍 Authentication failed: user not found for email %s", email)
+        return None
+    if not verify_password(password, user.hashed_password):
+        logger.debug("🔒 Authentication failed: wrong password — %s", email)
+        return None
+    if not user.is_active:
+        logger.debug("🚫 Authentication failed: inactive user — %s", email)
+        return None
+    logger.info("✅ Authentication successful for user: %s", email)
+    return user

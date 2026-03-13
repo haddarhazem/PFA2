@@ -81,6 +81,12 @@ class UserLogin(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1)
 
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        return v.strip().lower()
+    
+
 # ── Request: Update Profile ──
 class UserUpdate(BaseModel):
     """Schema for updating user profile."""
@@ -125,6 +131,18 @@ class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+    message: str = "Login successful"
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "exemple": {
+                "access_token":"eyJhbGciOiJIUzI1NiIs...",
+                "refresh_token":"eyJhbGciOiJIUzI1NiIs...",
+                "token_type":"bearer",
+                "message":"Login successful",
+            }
+        }
+    )
 
 
 # ── Internal: Token Payload ──
@@ -134,3 +152,42 @@ class TokenPayload(BaseModel):
     sub: str  # user id
     exp: datetime
     role: str
+
+
+# ── Request: Refresh Token ──
+class RefreshTokenRequest(BaseModel):
+    """Schema for refresh token request."""
+    refresh_token: str = Field(..., min_length=1)
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "refresh_token": "eyJhbGciOiJIUzI1NiIs..."
+            }
+        }
+    )
+
+
+# ── Response: Refresh Token Success ──
+class RefreshTokenResponse(BaseModel):
+    """Schema for refresh token response with new access token."""
+    access_token: str
+    token_type: str = "bearer"
+    message: str = "Token refreshed successfully"
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "access_token": "eyJhbGciOiJIUzI1NiIs...",
+                "token_type": "bearer",
+                "message": "Token refreshed successfully",
+            }
+        }
+    )
+    
+class LogoutResponse(BaseModel):
+    message: str = "Logged out successfully"
+
+    model_config = ConfigDict(
+        json_schema_extra={"example": {"message": "Logged out successfully"}}
+    ) 

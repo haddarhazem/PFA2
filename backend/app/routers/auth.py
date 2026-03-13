@@ -60,7 +60,7 @@ async def register(
     except OperationalError as e:
         logger.error("❌ Database connection failed during registration: %s", str(e))
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_Server_ERROR,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred. Please try again.",
         )
     

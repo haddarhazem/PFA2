@@ -19,6 +19,7 @@ from app.schemas.user import (
 from app.services.user_service import authenticate_user, get_user_by_email, create_user, authenticate_user
 from app.utils.jwt import create_access_token, create_refresh_token, verify_refresh_token, verify_access_token
 from app.utils.logger import logger
+from app.dependencies.auth import get_current_user
 
 router = APIRouter()
 security = HTTPBearer(auto_error=False)  # For token extraction in logout endpoint
@@ -234,3 +235,20 @@ async def logout(
         )
 
     return LogoutResponse(message="Logged out successfully")
+
+
+@router.get(
+    "/me",
+    status_code=status.HTTP_200_OK,
+    summary="Get current authenticated user",
+    responses={
+        200: {"description": "Current user data returned"},
+        401: {"description": "Invalid or expired token"},
+    },
+)
+async def me(current_user: User = Depends(get_current_user)):
+    return {
+        "user_id": current_user.id,
+        "email": current_user.email,
+        "role": current_user.role,
+    }

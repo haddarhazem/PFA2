@@ -183,4 +183,11 @@ class RefreshTokenResponse(BaseModel):
                 "message": "Token refreshed successfully",
             }
         }
+    )
+    
+class LogoutResponse(BaseModel):
+    message: str = "Logged out successfully"
+
+    model_config = ConfigDict(
+        json_schema_extra={"example": {"message": "Logged out successfully"}}
     ) 

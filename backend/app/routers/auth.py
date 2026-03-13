@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import OperationalError
+from typing import Optional
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.database import get_db
 from app.models.user import User
@@ -11,13 +13,15 @@ from app.schemas.user import (
     UserLogin, 
     TokenResponse,
     RefreshTokenRequest,
-    RefreshTokenResponse
+    RefreshTokenResponse,
+    LogoutResponse, 
 )
 from app.services.user_service import authenticate_user, get_user_by_email, create_user, authenticate_user
-from app.utils.jwt import create_access_token, create_refresh_token, verify_refresh_token
+from app.utils.jwt import create_access_token, create_refresh_token, verify_refresh_token, verify_access_token
 from app.utils.logger import logger
 
 router = APIRouter()
+security = HTTPBearer(auto_error=False)  # For token extraction in logout endpoint
 
 @router.post(
     "/register",
@@ -157,8 +161,6 @@ async def refresh_token(
         user_id = payload.get("sub")
         
         # Verify user still exists and is active
-        from sqlalchemy import select
-        from app.models.user import User
 
         result = await db.execute(select(User).where(User.id == user_id))
         user = result.scalar_one_or_none()
@@ -199,3 +201,36 @@ async def refresh_token(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service temporarily unavailable",
         )
+    
+# ── POST /logout ──
+@router.post(
+    "/logout",
+    response_model=LogoutResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Invalidate current session (stateless logout)",
+    responses={
+        200: {"description": "Logged out successfully"},
+        401: {"description": "Missing or invalid token"},
+    },
+)
+async def logout(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
+):
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    token = credentials.credentials
+    try:
+        verify_access_token(token)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return LogoutResponse(message="Logged out successfully")

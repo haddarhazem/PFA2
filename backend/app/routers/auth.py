@@ -13,7 +13,7 @@ from app.schemas.user import (
     RefreshTokenRequest,
     RefreshTokenResponse
 )
-from app.services.user_service import authenticate_user, get_user_by_email, create_user, authenticate_user
+from app.services.user_service import authenticate_user, get_user_by_email, create_user
 from app.utils.jwt import create_access_token, create_refresh_token, verify_refresh_token
 from app.utils.logger import logger
 
@@ -55,7 +55,7 @@ async def register(
     except OperationalError as e:
         logger.error("❌ Database connection failed during registration: %s", str(e))
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_Server_ERROR,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred. Please try again.",
         )
     
@@ -157,9 +157,6 @@ async def refresh_token(
         user_id = payload.get("sub")
         
         # Verify user still exists and is active
-        from sqlalchemy import select
-        from app.models.user import User
-
         result = await db.execute(select(User).where(User.id == user_id))
         user = result.scalar_one_or_none()
 

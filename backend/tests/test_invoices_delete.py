@@ -56,9 +56,9 @@ def client(test_user, mock_firestore_service, mock_storage_service):
     app.dependency_overrides[get_firestore_service] = lambda: mock_firestore_service
     app.dependency_overrides[get_storage_service] = lambda: mock_storage_service
     
-    with TestClient(app) as c:
-        c.headers["Authorization"] = "Bearer faketoken"
-        yield c
+    c = TestClient(app)
+    c.headers["Authorization"] = "Bearer faketoken"
+    yield c
     
     app.dependency_overrides = original_overrides
 
@@ -77,10 +77,10 @@ def test_delete_invoice_success(client, mock_firestore_service, mock_storage_ser
 
 def test_delete_invoice_unauthorized():
     """Test 401 Unauthorized: Request without a valid token."""
-    with TestClient(app) as unauth_client:
-        response = unauth_client.delete(f"/api/v1/invoices/{TEST_INVOICE_ID}")
-        assert response.status_code == 401
-        assert response.json()["detail"] == "Invalid or expired token"
+    unauth_client = TestClient(app)
+    response = unauth_client.delete(f"/api/v1/invoices/{TEST_INVOICE_ID}")
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired token"
 
 def test_delete_invoice_not_found_or_not_owned(client, mock_firestore_service, mock_storage_service):
     """Test 404 Not Found: Invoice ID does not exist or is not owned by the user."""

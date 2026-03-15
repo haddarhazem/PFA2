@@ -5,6 +5,7 @@ Handles invoice upload, retrieval, and deletion
 
 from typing import Optional
 from fastapi import APIRouter, UploadFile, File, HTTPException, status, Depends
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from datetime import datetime, timezone
@@ -14,8 +15,8 @@ from app.services.firebase_storage_service import FirebaseStorageService
 from app.services.firestore_service import FirestoreService
 from app.utils.logger import logger
 
-# TODO: Import auth dependency when implemented
-# from app.middleware.auth import get_current_user
+from app.dependencies.auth import get_current_user  
+from app.models.user import User
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
@@ -46,6 +47,9 @@ class InvoiceUploadResponse(BaseModel):
     uploaded_at: str
     message: str
 
+class InvoiceDeleteResponse(BaseModel):
+    message: str
+
 
 # ============================================
 # ENDPOINTS
@@ -69,8 +73,7 @@ async def upload_invoice(
     file: UploadFile = File(...),
     storage_service: FirebaseStorageService = Depends(get_storage_service),
     firestore_service: FirestoreService = Depends(get_firestore_service),
-    # TODO: Add auth dependency when auth is implemented
-    # current_user: dict = Depends(get_current_user)
+    current_user: User = Depends(get_current_user)
 ):
     """
     Upload invoice file and store metadata
@@ -86,9 +89,8 @@ async def upload_invoice(
     Task: SCRUM-45
     """
     
-    # TODO: Get user_id from token when auth is implemented
-    # For now, use temporary user_id
-    user_id = "550e8400-e29b-41d4-a716-446655440000"
+    
+    user_id = str(current_user.id)
     
     invoice_id = None
     storage_path = None
@@ -228,3 +230,74 @@ async def upload_invoice(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Upload failed. Please try again."
         )
+    
+@router.delete(
+    "/{invoice_id}",
+    status_code=status.HTTP_200_OK,
+    response_model=InvoiceDeleteResponse,
+    responses={
+        200: {"description": "Invoice deleted successfully"},
+        401: {"description": "Invalid or expired token"},
+        404: {"description": "Invoice not found"},
+        500: {"description": "Delete failed. Please try again."},
+        503: {"description": "Service temporarily unavailable"}
+    }
+)
+async def delete_invoice(
+    invoice_id: str,
+    firestore_service: FirestoreService = Depends(get_firestore_service),
+    storage_service: FirebaseStorageService = Depends(get_storage_service),
+    current_user: User = Depends(get_current_user)
+):
+    user_id = str(current_user.id)
+    logger.info(f"🗑️ Initiating deletion for invoice {invoice_id} by user {user_id}")
+
+    # Step 1: Fetch the invoice document from Firestore.
+    try:
+        invoice_doc = await run_in_threadpool(firestore_service.get_invoice, invoice_id, user_id)
+    except Exception as e:
+        logger.error(f"❌ Error fetching invoice for deletion: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Service temporarily unavailable"
+        )
+
+    # Step 2: Verify ownership and existence. If not found, return 404.
+    # This prevents ID probing and handles missing documents gracefully.
+    if not invoice_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Invoice not found"
+        )
+
+    storage_path = invoice_doc.get("storage_path")
+
+    # Step 3: Delete from Firebase Storage (with partial failure logic)
+    if storage_path:
+        try:
+            await run_in_threadpool(storage_service.delete_invoice, storage_path)
+        except Exception as e:
+            logger.error(f"⚠️ Storage deletion failed for '{storage_path}' but proceeding with Firestore deletion. Error: {e}")
+            logger.warning(f"🚨 ORPHANED FILE (will be deleted from DB): {storage_path}")
+    else:
+        logger.warning(f"⚠️ No storage path found for invoice {invoice_id}. Skipping Storage deletion.")
+
+    # Step 4: Delete metadata from Firestore
+    try:
+        deleted = await run_in_threadpool(firestore_service.delete_invoice, invoice_id, user_id)
+        if not deleted:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Invoice not found"
+            )
+    except Exception as e:
+        # Per spec: If Firestore delete fails, it's a 500. The service method logs the orphaned record.
+        logger.error(f"❌ CRITICAL: Firestore delete failed for {invoice_id} after storage operation. Error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Delete failed. Please try again."
+        )
+    
+    # Step 5: Return success response
+    logger.info(f"✅ Invoice {invoice_id} deleted successfully")
+    return InvoiceDeleteResponse(message="Invoice deleted successfully")

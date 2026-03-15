@@ -15,8 +15,11 @@ from app.schemas.user import (
     RefreshTokenRequest,
     RefreshTokenResponse,
     LogoutResponse, 
+    UserResponse,
+    UserUpdate,
 )
 from app.services.user_service import authenticate_user, get_user_by_email, create_user, authenticate_user
+from app.services.user_service import authenticate_user, get_user_by_email, create_user
 from app.utils.jwt import create_access_token, create_refresh_token, verify_refresh_token, verify_access_token
 from app.utils.logger import logger
 from app.dependencies.auth import get_current_user
@@ -239,6 +242,7 @@ async def logout(
 
 @router.get(
     "/me",
+    response_model=UserResponse,
     status_code=status.HTTP_200_OK,
     summary="Get current authenticated user",
     responses={
@@ -247,8 +251,42 @@ async def logout(
     },
 )
 async def me(current_user: User = Depends(get_current_user)):
-    return {
-        "user_id": current_user.id,
-        "email": current_user.email,
-        "role": current_user.role,
-    }
+    """Retrieve current user profile information (Task: SCRUM-47)."""
+    return current_user
+
+@router.put(
+    "/me",
+    response_model=UserResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Update current authenticated user profile",
+    responses={
+        200: {"description": "Profile updated successfully"},
+        401: {"description": "Invalid or expired token"},
+        500: {"description": "Failed to update profile"},
+    },
+)
+async def update_profile(
+    update_data: UserUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Update current user profile information (Task: SCRUM-47)."""
+
+    if update_data.first_name is not None:
+        current_user.first_name = update_data.first_name
+    if update_data.last_name is not None:
+        current_user.last_name = update_data.last_name
+
+    try:
+        db.add(current_user)
+        await db.commit()
+        await db.refresh(current_user)
+        logger.info("👤 Profile updated for user: %s", current_user.email)
+        return current_user
+    except Exception as e:
+        await db.rollback()
+        logger.error("❌ Failed to update profile: %s", str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update profile. Please try again."
+        )

@@ -46,6 +46,9 @@ class InvoiceUploadResponse(BaseModel):
     uploaded_at: str
     message: str
 
+class InvoiceDeleteResponse(BaseModel):
+    message: str
+
 
 class InvoiceListItem(BaseModel):
     """Single invoice in list response per EP8"""

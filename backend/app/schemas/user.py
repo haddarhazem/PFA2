@@ -93,7 +93,6 @@ class UserUpdate(BaseModel):
 
     first_name: Optional[str] = Field(None, min_length=1, max_length=100)
     last_name: Optional[str] = Field(None, min_length=1, max_length=100)
-    email: Optional[EmailStr] = None
 
 # ── Response: Register Success ──
 class RegisterResponse(BaseModel):

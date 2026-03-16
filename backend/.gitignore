@@ -43,3 +43,6 @@ htmlcov/
 # Firebase credentials
 credentials/
 !docker-compose.yml
+
+# Gemini context file
+gemini.md

@@ -50,7 +50,6 @@ class InvoiceUploadResponse(BaseModel):
 class InvoiceDeleteResponse(BaseModel):
     message: str
 
-
 class InvoiceListItem(BaseModel):
     """Single invoice in list response per EP8"""
     invoice_id: str

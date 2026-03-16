@@ -71,6 +71,20 @@ class InvoiceListResponse(BaseModel):
     pages: int
 
 
+class InvoiceDetailResponse(BaseModel):
+    """Single invoice detail response per EP9 - SCRUM-42"""
+    invoice_id: str
+    original_filename: str
+    file_url: str  # ⭐ Include download URL
+    file_size_bytes: int
+    mime_type: str
+    status: str
+    classification: Optional[str] = None
+    ocr_result: Optional[dict] = None  # ⭐ Include OCR results
+    uploaded_at: str
+    processed_at: Optional[str] = None
+
+
 # ============================================
 # ENDPOINTS
 # ============================================
@@ -336,6 +350,72 @@ async def list_invoices(
         )
 
 
+@router.get(
+    "/{invoice_id}",
+    response_model=InvoiceDetailResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "Invoice details"},
+        401: {"description": "Invalid or expired token"},
+        404: {"description": "Invoice not found"},
+        503: {"description": "Service temporarily unavailable"}
+    }
+)
+async def get_invoice(
+    invoice_id: str,
+    current_user: User = Depends(get_current_user),
+    firestore_service: FirestoreService = Depends(get_firestore_service)
+):
+    """
+    Get full details of a specific invoice
+    
+    Per EP9 Specification:
+    - Returns invoice if it exists and belongs to authenticated user
+    - Returns 404 if invoice doesn't exist OR belongs to another user
+    - Includes file_url for downloading
+    - Includes ocr_result when available
+    
+    Auth Required: Yes (Bearer token)
+    Database: Firestore
+    Task: SCRUM-42
+    """
+    
+    try:
+        # Get user_id from authenticated user
+        user_id = str(current_user.id)
+        
+        logger.info(f"🔍 Getting invoice {invoice_id} for user {user_id}")
+        
+        # Get invoice from Firestore (includes ownership check)
+        invoice = firestore_service.get_invoice(
+            invoice_id=invoice_id,
+            user_id=user_id
+        )
+        
+        # Return 404 if not found or not owned (EP9 security requirement)
+        if invoice is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Invoice not found"
+            )
+        
+        logger.info(f"✅ Invoice retrieved: {invoice_id}")
+        
+        return invoice
+        
+    except HTTPException:
+        # Re-raise HTTP exceptions
+        raise
+        
+    except Exception as e:
+        # Firestore error (503)
+        logger.error(f"❌ Get invoice error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Service temporarily unavailable"
+        )
+
+
 @router.delete(
     "/{invoice_id}",
     status_code=status.HTTP_200_OK,
@@ -368,7 +448,6 @@ async def delete_invoice(
         )
 
     # Step 2: Verify ownership and existence. If not found, return 404.
-    # This prevents ID probing and handles missing documents gracefully.
     if not invoice_doc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -396,7 +475,6 @@ async def delete_invoice(
                 detail="Invoice not found"
             )
     except Exception as e:
-        # Per spec: If Firestore delete fails, it's a 500. The service method logs the orphaned record.
         logger.error(f"❌ CRITICAL: Firestore delete failed for {invoice_id} after storage operation. Error: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

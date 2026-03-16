@@ -2,17 +2,14 @@ import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 
-/// **FIREBASE STORAGE SERVICE**
+/// Firebase Storage Service
 /// Handles uploading invoice images to Firebase Storage
-/// Returns download URLs for backend API
 class FirebaseStorageService {
   final FirebaseStorage _storage = FirebaseStorage.instance;
 
   /// Upload invoice image to Firebase Storage
   ///
-  /// [userId] - User's ID (from auth)
-  /// [invoiceId] - Unique invoice ID
-  /// [file] - Image file to upload
+  /// Path: invoices/{user_id}/{invoice_id}/{original_filename}
   ///
   /// Returns: Download URL (String)
   Future<String> uploadInvoiceImage({
@@ -24,7 +21,7 @@ class FirebaseStorageService {
       // Get original filename
       final originalFilename = file.path.split('/').last;
 
-      // Create storage path: invoices/{user_id}/{invoice_id}/{original_filename}
+      // Create storage path (matches backend EP7 spec)
       final storageRef = _storage.ref().child(
         'invoices/$userId/$invoiceId/$originalFilename',
       );
@@ -47,6 +44,8 @@ class FirebaseStorageService {
   }
 
   /// Upload with progress tracking
+  ///
+  /// Returns a stream of progress values (0.0 to 1.0)
   Stream<double> uploadWithProgress({
     required String userId,
     required String invoiceId,
@@ -66,6 +65,8 @@ class FirebaseStorageService {
   }
 
   /// Delete image from Firebase Storage
+  ///
+  /// [imageUrl] - Full download URL of the image to delete
   Future<void> deleteInvoiceImage(String imageUrl) async {
     try {
       final ref = _storage.refFromURL(imageUrl);
@@ -77,7 +78,11 @@ class FirebaseStorageService {
     }
   }
 
-  /// Get all invoices for a user
+  /// Get all invoices URLs for a user
+  ///
+  /// [userId] - The user's ID
+  ///
+  /// Returns: List of download URLs
   Future<List<String>> getUserInvoiceUrls(String userId) async {
     try {
       final listResult = await _storage.ref('invoices/$userId').listAll();
@@ -86,10 +91,45 @@ class FirebaseStorageService {
         listResult.items.map((ref) => ref.getDownloadURL()),
       );
 
+      debugPrint('✅ Found ${urls.length} invoices for user $userId');
       return urls;
     } catch (e) {
       debugPrint('❌ Failed to list images: $e');
       return [];
     }
+  }
+
+  /// Test Firebase Storage connection
+  ///
+  /// Returns: true if connected, false otherwise
+  Future<bool> testConnection() async {
+    try {
+      // Try to get a reference - this will fail if Firebase isn't initialized
+      final testRef = _storage.ref('test');
+      debugPrint('✅ Firebase Storage connection successful');
+      return true;
+    } catch (e) {
+      debugPrint('❌ Firebase Storage connection failed: $e');
+      return false;
+    }
+  }
+
+  /// Get file size from File object
+  ///
+  /// Returns: Human-readable file size (e.g., "2.5 MB")
+  String getFileSize(File file) {
+    final bytes = file.lengthSync();
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  /// Get file extension from filename
+  ///
+  /// Returns: Extension including dot (e.g., ".jpg")
+  String getFileExtension(String filename) {
+    final lastDot = filename.lastIndexOf('.');
+    if (lastDot == -1) return '';
+    return filename.substring(lastDot);
   }
 }

@@ -3,8 +3,8 @@ Invoice Endpoints
 Handles invoice upload, retrieval, and deletion
 """
 
-from typing import Optional
-from fastapi import APIRouter, UploadFile, File, HTTPException, status, Depends
+from typing import Optional, List
+from fastapi import APIRouter, UploadFile, File, HTTPException, status, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from datetime import datetime, timezone
@@ -12,10 +12,9 @@ import uuid
 
 from app.services.firebase_storage_service import FirebaseStorageService
 from app.services.firestore_service import FirestoreService
+from app.dependencies.auth import get_current_user
+from app.models.user import User
 from app.utils.logger import logger
-
-# TODO: Import auth dependency when implemented
-# from app.middleware.auth import get_current_user
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
@@ -38,6 +37,7 @@ def get_firestore_service():
 # ============================================
 
 class InvoiceUploadResponse(BaseModel):
+    """Upload response per EP7"""
     invoice_id: str
     original_filename: str
     file_size_bytes: int
@@ -45,6 +45,27 @@ class InvoiceUploadResponse(BaseModel):
     status: str
     uploaded_at: str
     message: str
+
+
+class InvoiceListItem(BaseModel):
+    """Single invoice in list response per EP8"""
+    invoice_id: str
+    original_filename: str
+    file_size_bytes: int
+    mime_type: str
+    status: str
+    classification: Optional[str] = None
+    uploaded_at: str
+    processed_at: Optional[str] = None
+
+
+class InvoiceListResponse(BaseModel):
+    """Paginated invoice list response per EP8"""
+    invoices: List[InvoiceListItem]
+    total: int
+    page: int
+    limit: int
+    pages: int
 
 
 # ============================================
@@ -67,10 +88,9 @@ class InvoiceUploadResponse(BaseModel):
 )
 async def upload_invoice(
     file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
     storage_service: FirebaseStorageService = Depends(get_storage_service),
     firestore_service: FirestoreService = Depends(get_firestore_service),
-    # TODO: Add auth dependency when auth is implemented
-    # current_user: dict = Depends(get_current_user)
 ):
     """
     Upload invoice file and store metadata
@@ -86,9 +106,8 @@ async def upload_invoice(
     Task: SCRUM-45
     """
     
-    # TODO: Get user_id from token when auth is implemented
-    # For now, use temporary user_id
-    user_id = "550e8400-e29b-41d4-a716-446655440000"
+    # Get user_id from authenticated user (EP7 security requirement)
+    user_id = str(current_user.id)
     
     invoice_id = None
     storage_path = None
@@ -227,4 +246,88 @@ async def upload_invoice(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Upload failed. Please try again."
+        )
+
+
+@router.get(
+    "",
+    response_model=InvoiceListResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "List of user's invoices"},
+        401: {"description": "Invalid or expired token"},
+        422: {"description": "Invalid pagination parameters"},
+        503: {"description": "Service temporarily unavailable"}
+    }
+)
+async def list_invoices(
+    page: int = 1,
+    limit: int = 20,
+    status_filter: Optional[str] = Query(None, alias="status"),
+    current_user: User = Depends(get_current_user),
+    firestore_service: FirestoreService = Depends(get_firestore_service)
+):
+    """
+    List authenticated user's invoices with pagination
+    
+    Per EP8 Specification:
+    - Returns only invoices belonging to authenticated user
+    - Supports pagination (page, limit)
+    - Supports status filtering (pending, processing, completed, failed)
+    - Ordered by uploaded_at DESC (most recent first)
+    
+    Auth Required: Yes (Bearer token)
+    Database: Firestore
+    Task: SCRUM-40
+    """
+    
+    try:
+        # Get user_id from authenticated user (EP8 security requirement)
+        user_id = str(current_user.id)
+        
+        logger.info(f"📋 Listing invoices for user {user_id} (page={page}, limit={limit}, status={status_filter})")
+        
+        # Validate pagination parameters per EP8 spec
+        if page < 1:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Page must be >= 1 and limit must be between 1 and 100"
+            )
+        
+        if limit < 1 or limit > 100:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Page must be >= 1 and limit must be between 1 and 100"
+            )
+        
+        # Call Firestore service to get invoices
+        # Security: user_id from token, NEVER from request body (EP8 security note)
+        result = firestore_service.list_invoices(
+            user_id=user_id,
+            page=page,
+            limit=limit,
+            status=status_filter
+        )
+        
+        logger.info(f"✅ Found {result['total']} invoices for user {user_id}")
+        
+        return result
+        
+    except ValueError as e:
+        # Validation error from service
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(e)
+        )
+        
+    except HTTPException:
+        # Re-raise HTTP exceptions
+        raise
+        
+    except Exception as e:
+        # Firestore connection error (503)
+        logger.error(f"❌ List invoices error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Service temporarily unavailable"
         )

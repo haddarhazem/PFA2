@@ -54,7 +54,7 @@ class DefaultFirebaseOptions {
     appId: '1:314585114155:android:d9a4a12684fe2ab08eac6e',
     messagingSenderId: '314585114155',
     projectId: 'invoice-scanner-664cc',
-    storageBucket: 'invoice-scanner-664cc.firebasestorage.app',
+    storageBucket: 'my-project-invoices',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
@@ -62,7 +62,7 @@ class DefaultFirebaseOptions {
     appId: '1:314585114155:ios:c60fa8eb2da815158eac6e',
     messagingSenderId: '314585114155',
     projectId: 'invoice-scanner-664cc',
-    storageBucket: 'invoice-scanner-664cc.firebasestorage.app',
+    storageBucket: 'my-project-invoices',
     iosBundleId: 'com.example.invoiceScanner',
   );
 }

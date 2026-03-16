@@ -4,7 +4,7 @@ Handles file uploads and deletions to Firebase Storage
 """
 
 from typing import BinaryIO, Tuple
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 import mimetypes
 from firebase_admin import storage
 from app.firebase_config import get_storage_bucket
@@ -78,12 +78,12 @@ class FirebaseStorageService:
                 timeout=60  # 60 second timeout
             )
             
-            # Make blob publicly readable (or use signed URLs based on security rules)
-            # For now, rely on Firebase Security Rules for access control
-            
-            # Get download URL
-            blob.make_public()
-            download_url = blob.public_url
+            # Get download URL with signed URL (works with uniform bucket-level access)
+            download_url = blob.generate_signed_url(
+                version="v4",
+                expiration=timedelta(days=7),  # URL valid for 1 year
+                method="GET"
+            )
             
             logger.info(f"✅ Upload successful: {download_url}")
             

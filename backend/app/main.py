@@ -14,7 +14,7 @@ from app.utils.logger import logger
 from app.database import init_db, close_db, async_session_factory
 from app.models import Base, User  # noqa: F401
 from app.routers.auth import router as auth_router
-from app.routers import invoices
+from app.routers import invoices, health
 
 
 # ── Lifespan (startup & shutdown events) ──
@@ -66,30 +66,4 @@ app.add_middleware(
 # ── Register Routers ──
 app.include_router(auth_router, prefix="/api/v1/auth", tags=["Auth"])
 app.include_router(invoices.router, prefix="/api/v1")
-
-
-# ── Health Check ──
-@app.get(
-    "/health",
-    tags=["Health"],
-    summary="Health check endpoint",
-    response_description="Returns the status of the API",
-)
-async def health_check():
-    """Check if the API and database are running."""
-    db_status = "unhealthy"
-
-    try:
-        async with async_session_factory() as session:
-            await session.execute(text("SELECT 1"))
-            db_status = "healthy"
-    except Exception as e:
-        logger.error("❌ Database health check failed: %s", str(e))
-        db_status = f"unhealthy: {str(e)}"
-
-    return {
-        "status": "healthy",
-        "app_name": settings.APP_NAME,
-        "environment": settings.APP_ENV,
-        "database": db_status,
-    }
+app.include_router(health.router)

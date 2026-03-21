@@ -8,24 +8,33 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.database import get_db
 from app.models.user import User
 from app.schemas.user import (
-    UserCreate, 
-    RegisterResponse, 
-    UserLogin, 
+    UserCreate,
+    RegisterResponse,
+    UserLogin,
     TokenResponse,
     RefreshTokenRequest,
     RefreshTokenResponse,
-    LogoutResponse, 
+    LogoutResponse,
     UserResponse,
     UserUpdate,
 )
-from app.services.user_service import authenticate_user, get_user_by_email, create_user, authenticate_user
-from app.services.user_service import authenticate_user, get_user_by_email, create_user
-from app.utils.jwt import create_access_token, create_refresh_token, verify_refresh_token, verify_access_token
+from app.services.user_service import (
+    get_user_by_email,
+    create_user,
+    authenticate_user,
+)
+from app.utils.jwt import (
+    create_access_token,
+    create_refresh_token,
+    verify_refresh_token,
+    verify_access_token,
+)
 from app.utils.logger import logger
 from app.dependencies.auth import get_current_user
 
 router = APIRouter()
 security = HTTPBearer(auto_error=False)  # For token extraction in logout endpoint
+
 
 @router.post(
     "/register",
@@ -49,7 +58,7 @@ async def register(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Email already registered",
             )
-        
+
         new_user = await create_user(db, user_data)
         return RegisterResponse(
             user_id=new_user.id,
@@ -66,7 +75,8 @@ async def register(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="An unexpected error occurred. Please try again.",
         )
-    
+
+
 @router.post(
     "/login",
     response_model=TokenResponse,
@@ -125,6 +135,7 @@ async def login(
             detail="Service temporarily unavailable",
         )
 
+
 # ── POST /refresh ──
 @router.post(
     "/refresh",
@@ -163,7 +174,7 @@ async def refresh_token(
 
         # Extract user info from token
         user_id = payload.get("sub")
-        
+
         # Verify user still exists and is active
 
         result = await db.execute(select(User).where(User.id == user_id))
@@ -205,7 +216,8 @@ async def refresh_token(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service temporarily unavailable",
         )
-    
+
+
 # ── POST /logout ──
 @router.post(
     "/logout",
@@ -254,6 +266,7 @@ async def me(current_user: User = Depends(get_current_user)):
     """Retrieve current user profile information (Task: SCRUM-47)."""
     return current_user
 
+
 @router.put(
     "/me",
     response_model=UserResponse,
@@ -288,5 +301,5 @@ async def update_profile(
         logger.error("❌ Failed to update profile: %s", str(e))
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to update profile. Please try again."
+            detail="Failed to update profile. Please try again.",
         )

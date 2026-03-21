@@ -5,7 +5,6 @@ Handles invoice upload, retrieval, and deletion
 
 from typing import Optional, List
 from fastapi import APIRouter, UploadFile, File, HTTPException, status, Depends, Query
-from fastapi.responses import JSONResponse
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from datetime import datetime, timezone
@@ -24,9 +23,11 @@ router = APIRouter(prefix="/invoices", tags=["invoices"])
 # DEPENDENCY INJECTION (Lazy Initialization)
 # ============================================
 
+
 def get_storage_service():
     """Dependency: Get Storage service instance"""
     return FirebaseStorageService()
+
 
 def get_firestore_service():
     """Dependency: Get Firestore service instance"""
@@ -37,8 +38,10 @@ def get_firestore_service():
 # RESPONSE MODELS
 # ============================================
 
+
 class InvoiceUploadResponse(BaseModel):
     """Upload response per EP7"""
+
     invoice_id: str
     original_filename: str
     file_size_bytes: int
@@ -47,11 +50,14 @@ class InvoiceUploadResponse(BaseModel):
     uploaded_at: str
     message: str
 
+
 class InvoiceDeleteResponse(BaseModel):
     message: str
 
+
 class InvoiceListItem(BaseModel):
     """Single invoice in list response per EP8"""
+
     invoice_id: str
     original_filename: str
     file_size_bytes: int
@@ -64,6 +70,7 @@ class InvoiceListItem(BaseModel):
 
 class InvoiceListResponse(BaseModel):
     """Paginated invoice list response per EP8"""
+
     invoices: List[InvoiceListItem]
     total: int
     page: int
@@ -73,6 +80,7 @@ class InvoiceListResponse(BaseModel):
 
 class InvoiceDetailResponse(BaseModel):
     """Single invoice detail response per EP9 - SCRUM-42"""
+
     invoice_id: str
     original_filename: str
     file_url: str  # ⭐ Include download URL
@@ -89,6 +97,7 @@ class InvoiceDetailResponse(BaseModel):
 # ENDPOINTS
 # ============================================
 
+
 @router.post(
     "/upload",
     response_model=InvoiceUploadResponse,
@@ -100,8 +109,10 @@ class InvoiceDetailResponse(BaseModel):
         415: {"description": "Unsupported file type. Allowed: JPG, PNG, PDF."},
         422: {"description": "No file provided"},
         500: {"description": "Upload failed. Please try again."},
-        503: {"description": "File storage is temporarily unavailable. Please try again later."}
-    }
+        503: {
+            "description": "File storage is temporarily unavailable. Please try again later."
+        },
+    },
 )
 async def upload_invoice(
     file: UploadFile = File(...),
@@ -111,134 +122,133 @@ async def upload_invoice(
 ):
     """
     Upload invoice file and store metadata
-    
+
     Per EP7 Specification:
     - Validates file size (<10MB) and format (JPG/PNG/PDF)
     - Uploads to Firebase Storage
     - Saves metadata to Firestore
     - Implements rollback on Firestore failure
-    
+
     Auth Required: Yes (Bearer token)
     Database: Firebase Storage + Firestore
     Task: SCRUM-45
     """
-    
+
     # Get user_id from authenticated user (EP7 security requirement)
     user_id = str(current_user.id)
-    
+
     invoice_id = None
     storage_path = None
-    
+
     try:
         # ============================================
         # STEP 1: Validate File
         # ============================================
-        
+
         if not file:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="No file provided"
+                detail="No file provided",
             )
-        
+
         logger.info(f"📤 Starting upload for user {user_id}: {file.filename}")
-        
+
         # Generate unique invoice ID
         invoice_id = str(uuid.uuid4()).replace("-", "")
-        
+
         # ============================================
         # STEP 2: Upload to Firebase Storage
         # ============================================
-        
+
         try:
             file_url, storage_path = storage_service.upload_invoice(
                 user_id=user_id,
                 invoice_id=invoice_id,
                 file=file.file,
-                original_filename=file.filename
+                original_filename=file.filename,
             )
-            
+
             logger.info(f"✅ Storage upload successful: {file_url}")
-            
+
         except ValueError as e:
             # Validation error (413 or 415)
             error_msg = str(e)
-            
+
             if "too large" in error_msg:
                 raise HTTPException(
                     status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    detail="File too large. Maximum size is 10MB."
+                    detail="File too large. Maximum size is 10MB.",
                 )
             elif "Unsupported file type" in error_msg:
                 raise HTTPException(
                     status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-                    detail="Unsupported file type. Allowed: JPG, PNG, PDF."
+                    detail="Unsupported file type. Allowed: JPG, PNG, PDF.",
                 )
             else:
                 raise HTTPException(
-                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                    detail=error_msg
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=error_msg
                 )
-                
+
         except Exception as e:
             # Firebase Storage unavailable (503)
             logger.error(f"❌ Storage error: {str(e)}")
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="File storage is temporarily unavailable. Please try again later."
+                detail="File storage is temporarily unavailable. Please try again later.",
             )
-        
+
         # ============================================
         # STEP 3: Save Metadata to Firestore
         # ============================================
-        
+
         try:
             # Get file size
             file.file.seek(0, 2)  # Seek to end
             file_size = file.file.tell()
-            
+
             # Detect MIME type
             mime_type = storage_service._get_content_type(file.filename)
-            
-            invoice_data = firestore_service.create_invoice(
+
+            firestore_service.create_invoice(
                 user_id=user_id,
                 invoice_id=invoice_id,
                 file_url=file_url,
                 storage_path=storage_path,
                 original_filename=file.filename,
                 file_size_bytes=file_size,
-                mime_type=mime_type
+                mime_type=mime_type,
             )
-            
-            logger.info(f"✅ Firestore save successful")
-            
+
+            logger.info("✅ Firestore save successful")
+
         except Exception as firestore_error:
             # ============================================
             # ROLLBACK: Delete file from Storage
             # ============================================
-            
+
             logger.error(f"❌ Firestore error: {str(firestore_error)}")
             logger.warning(f"🔄 Initiating rollback for invoice {invoice_id}")
-            
+
             try:
                 # Attempt to delete uploaded file
                 storage_service.delete_invoice(storage_path)
-                logger.info(f"✅ Rollback successful: File deleted from Storage")
-                
+                logger.info("✅ Rollback successful: File deleted from Storage")
+
             except Exception as delete_error:
                 # Storage delete failed - log orphaned file
                 logger.error(f"❌ Rollback failed: {str(delete_error)}")
                 logger.error(f"🚨 ORPHANED FILE: {storage_path}")
-            
+
             # Return 500 after rollback attempt
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Upload failed. Please try again."
+                detail="Upload failed. Please try again.",
             )
-        
+
         # ============================================
         # STEP 4: Return Success Response (201)
         # ============================================
-        
+
         response = InvoiceUploadResponse(
             invoice_id=invoice_id,
             original_filename=file.filename,
@@ -246,23 +256,23 @@ async def upload_invoice(
             mime_type=mime_type,
             status="pending",
             uploaded_at=datetime.now(timezone.utc).isoformat(),
-            message="Invoice uploaded successfully"
+            message="Invoice uploaded successfully",
         )
-        
+
         logger.info(f"🎉 Upload complete: {invoice_id}")
-        
+
         return response
-        
+
     except HTTPException:
         # Re-raise HTTP exceptions (already formatted)
         raise
-        
+
     except Exception as e:
         # Unexpected error
         logger.error(f"❌ Unexpected error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Upload failed. Please try again."
+            detail="Upload failed. Please try again.",
         )
 
 
@@ -274,79 +284,77 @@ async def upload_invoice(
         200: {"description": "List of user's invoices"},
         401: {"description": "Invalid or expired token"},
         422: {"description": "Invalid pagination parameters"},
-        503: {"description": "Service temporarily unavailable"}
-    }
+        503: {"description": "Service temporarily unavailable"},
+    },
 )
 async def list_invoices(
     page: int = 1,
     limit: int = 20,
     status_filter: Optional[str] = Query(None, alias="status"),
     current_user: User = Depends(get_current_user),
-    firestore_service: FirestoreService = Depends(get_firestore_service)
+    firestore_service: FirestoreService = Depends(get_firestore_service),
 ):
     """
     List authenticated user's invoices with pagination
-    
+
     Per EP8 Specification:
     - Returns only invoices belonging to authenticated user
     - Supports pagination (page, limit)
     - Supports status filtering (pending, processing, completed, failed)
     - Ordered by uploaded_at DESC (most recent first)
-    
+
     Auth Required: Yes (Bearer token)
     Database: Firestore
     Task: SCRUM-40
     """
-    
+
     try:
         # Get user_id from authenticated user (EP8 security requirement)
         user_id = str(current_user.id)
-        
-        logger.info(f"📋 Listing invoices for user {user_id} (page={page}, limit={limit}, status={status_filter})")
-        
+
+        logger.info(
+            f"📋 Listing invoices for user {user_id} (page={page}, limit={limit}, status={status_filter})"
+        )
+
         # Validate pagination parameters per EP8 spec
         if page < 1:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Page must be >= 1 and limit must be between 1 and 100"
+                detail="Page must be >= 1 and limit must be between 1 and 100",
             )
-        
+
         if limit < 1 or limit > 100:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Page must be >= 1 and limit must be between 1 and 100"
+                detail="Page must be >= 1 and limit must be between 1 and 100",
             )
-        
+
         # Call Firestore service to get invoices
         # Security: user_id from token, NEVER from request body (EP8 security note)
         result = firestore_service.list_invoices(
-            user_id=user_id,
-            page=page,
-            limit=limit,
-            status=status_filter
+            user_id=user_id, page=page, limit=limit, status=status_filter
         )
-        
+
         logger.info(f"✅ Found {result['total']} invoices for user {user_id}")
-        
+
         return result
-        
+
     except ValueError as e:
         # Validation error from service
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(e)
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
         )
-        
+
     except HTTPException:
         # Re-raise HTTP exceptions
         raise
-        
+
     except Exception as e:
         # Firestore connection error (503)
         logger.error(f"❌ List invoices error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Service temporarily unavailable"
+            detail="Service temporarily unavailable",
         )
 
 
@@ -358,61 +366,57 @@ async def list_invoices(
         200: {"description": "Invoice details"},
         401: {"description": "Invalid or expired token"},
         404: {"description": "Invoice not found"},
-        503: {"description": "Service temporarily unavailable"}
-    }
+        503: {"description": "Service temporarily unavailable"},
+    },
 )
 async def get_invoice(
     invoice_id: str,
     current_user: User = Depends(get_current_user),
-    firestore_service: FirestoreService = Depends(get_firestore_service)
+    firestore_service: FirestoreService = Depends(get_firestore_service),
 ):
     """
     Get full details of a specific invoice
-    
+
     Per EP9 Specification:
     - Returns invoice if it exists and belongs to authenticated user
     - Returns 404 if invoice doesn't exist OR belongs to another user
     - Includes file_url for downloading
     - Includes ocr_result when available
-    
+
     Auth Required: Yes (Bearer token)
     Database: Firestore
     Task: SCRUM-42
     """
-    
+
     try:
         # Get user_id from authenticated user
         user_id = str(current_user.id)
-        
+
         logger.info(f"🔍 Getting invoice {invoice_id} for user {user_id}")
-        
+
         # Get invoice from Firestore (includes ownership check)
-        invoice = firestore_service.get_invoice(
-            invoice_id=invoice_id,
-            user_id=user_id
-        )
-        
+        invoice = firestore_service.get_invoice(invoice_id=invoice_id, user_id=user_id)
+
         # Return 404 if not found or not owned (EP9 security requirement)
         if invoice is None:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Invoice not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found"
             )
-        
+
         logger.info(f"✅ Invoice retrieved: {invoice_id}")
-        
+
         return invoice
-        
+
     except HTTPException:
         # Re-raise HTTP exceptions
         raise
-        
+
     except Exception as e:
         # Firestore error (503)
         logger.error(f"❌ Get invoice error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Service temporarily unavailable"
+            detail="Service temporarily unavailable",
         )
 
 
@@ -425,33 +429,34 @@ async def get_invoice(
         401: {"description": "Invalid or expired token"},
         404: {"description": "Invoice not found"},
         500: {"description": "Delete failed. Please try again."},
-        503: {"description": "Service temporarily unavailable"}
-    }
+        503: {"description": "Service temporarily unavailable"},
+    },
 )
 async def delete_invoice(
     invoice_id: str,
     firestore_service: FirestoreService = Depends(get_firestore_service),
     storage_service: FirebaseStorageService = Depends(get_storage_service),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
     user_id = str(current_user.id)
     logger.info(f"🗑️ Initiating deletion for invoice {invoice_id} by user {user_id}")
 
     # Step 1: Fetch the invoice document from Firestore.
     try:
-        invoice_doc = await run_in_threadpool(firestore_service.get_invoice, invoice_id, user_id)
+        invoice_doc = await run_in_threadpool(
+            firestore_service.get_invoice, invoice_id, user_id
+        )
     except Exception as e:
         logger.error(f"❌ Error fetching invoice for deletion: {e}")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Service temporarily unavailable"
+            detail="Service temporarily unavailable",
         )
 
     # Step 2: Verify ownership and existence. If not found, return 404.
     if not invoice_doc:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Invoice not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found"
         )
 
     storage_path = invoice_doc.get("storage_path")
@@ -461,26 +466,35 @@ async def delete_invoice(
         try:
             await run_in_threadpool(storage_service.delete_invoice, storage_path)
         except Exception as e:
-            logger.error(f"⚠️ Storage deletion failed for '{storage_path}' but proceeding with Firestore deletion. Error: {e}")
-            logger.warning(f"🚨 ORPHANED FILE (will be deleted from DB): {storage_path}")
+            logger.error(
+                f"⚠️ Storage deletion failed for '{storage_path}' but proceeding with Firestore deletion. Error: {e}"
+            )
+            logger.warning(
+                f"🚨 ORPHANED FILE (will be deleted from DB): {storage_path}"
+            )
     else:
-        logger.warning(f"⚠️ No storage path found for invoice {invoice_id}. Skipping Storage deletion.")
+        logger.warning(
+            f"⚠️ No storage path found for invoice {invoice_id}. Skipping Storage deletion."
+        )
 
     # Step 4: Delete metadata from Firestore
     try:
-        deleted = await run_in_threadpool(firestore_service.delete_invoice, invoice_id, user_id)
+        deleted = await run_in_threadpool(
+            firestore_service.delete_invoice, invoice_id, user_id
+        )
         if not deleted:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Invoice not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found"
             )
     except Exception as e:
-        logger.error(f"❌ CRITICAL: Firestore delete failed for {invoice_id} after storage operation. Error: {e}")
+        logger.error(
+            f"❌ CRITICAL: Firestore delete failed for {invoice_id} after storage operation. Error: {e}"
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Delete failed. Please try again."
+            detail="Delete failed. Please try again.",
         )
-    
+
     # Step 5: Return success response
     logger.info(f"✅ Invoice {invoice_id} deleted successfully")
     return InvoiceDeleteResponse(message="Invoice deleted successfully")

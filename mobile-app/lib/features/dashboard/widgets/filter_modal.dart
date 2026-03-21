@@ -5,11 +5,7 @@ class FilterModal extends StatefulWidget {
   final String? currentFilter;
   final Function(String?) onApply;
 
-  const FilterModal({
-    super.key,
-    this.currentFilter,
-    required this.onApply,
-  });
+  const FilterModal({super.key, this.currentFilter, required this.onApply});
 
   @override
   State<FilterModal> createState() => _FilterModalState();
@@ -23,7 +19,7 @@ class _FilterModalState extends State<FilterModal> {
     "In approval",
     "Approved",
     "Rejected",
-    "To review"
+    "To review",
   ];
 
   @override
@@ -79,11 +75,15 @@ class _FilterModalState extends State<FilterModal> {
                   selectedColor: AppColors.primary,
                   labelStyle: TextStyle(
                     color: isSelected ? Colors.white : AppColors.textPrimary,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                   ),
                   backgroundColor: Colors.grey.shade100,
                   side: BorderSide.none,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
                 );
               }).toList(),
             ),
@@ -117,7 +117,9 @@ class _FilterModalState extends State<FilterModal> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   child: const Text("Apply Filter"),
                 ),

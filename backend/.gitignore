@@ -46,3 +46,6 @@ credentials/
 
 # Gemini context file
 gemini.md
+
+# Local task tracking
+MOBILE_API_TASKS.md

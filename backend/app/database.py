@@ -14,19 +14,19 @@ from app.utils.logger import logger
 # ── Async Engine with Connection Pool ──
 engine: AsyncEngine = create_async_engine(
     settings.DATABASE_URL,
-    echo=settings.DEBUG,          # Log SQL queries in development
-    pool_size=20,                 # Max persistent connections in the pool
-    max_overflow=10,              # Extra connections allowed beyond pool_size
-    pool_timeout=30,              # Seconds to wait for a connection from pool
-    pool_recycle=1800,            # Recycle connections after 30 minutes
-    pool_pre_ping=True,           # Verify connection is alive before using it
+    echo=settings.DEBUG,  # Log SQL queries in development
+    pool_size=20,  # Max persistent connections in the pool
+    max_overflow=10,  # Extra connections allowed beyond pool_size
+    pool_timeout=30,  # Seconds to wait for a connection from pool
+    pool_recycle=1800,  # Recycle connections after 30 minutes
+    pool_pre_ping=True,  # Verify connection is alive before using it
 )
 
 # ── Async Session Factory ──
 async_session_factory = async_sessionmaker(
     bind=engine,
     class_=AsyncSession,
-    expire_on_commit=False,       # Don't expire objects after commit (needed for async)
+    expire_on_commit=False,  # Don't expire objects after commit (needed for async)
     autocommit=False,
     autoflush=False,
 )
@@ -35,6 +35,7 @@ async_session_factory = async_sessionmaker(
 # ── Base Model (all models inherit from this) ──
 class Base(DeclarativeBase):
     """Base class for all SQLAlchemy ORM models."""
+
     pass
 
 
@@ -87,4 +88,3 @@ async def close_db() -> None:
     logger.info("🔌 Closing database connection pool...")
     await engine.dispose()
     logger.info("✅ Database connection pool closed.")
-

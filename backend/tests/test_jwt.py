@@ -27,6 +27,7 @@ TEST_ROLE = "user"
 # Access Token Creation
 # ═══════════════════════════════════════════
 
+
 class TestCreateAccessToken:
 
     def test_returns_string(self):
@@ -90,6 +91,7 @@ class TestCreateAccessToken:
 # Refresh Token Creation
 # ═══════════════════════════════════════════
 
+
 class TestCreateRefreshToken:
 
     def test_returns_string(self):
@@ -142,6 +144,7 @@ class TestCreateRefreshToken:
 # ═══════════════════════════════════════════
 # Token Decoding
 # ═══════════════════════════════════════════
+
 
 class TestDecodeToken:
 
@@ -261,6 +264,7 @@ class TestDecodeToken:
 # Verify Access Token
 # ═══════════════════════════════════════════
 
+
 class TestVerifyAccessToken:
 
     def test_valid_access_token(self):
@@ -279,6 +283,7 @@ class TestVerifyAccessToken:
 # ═══════════════════════════════════════════
 # Verify Refresh Token
 # ═══════════════════════════════════════════
+
 
 class TestVerifyRefreshToken:
 

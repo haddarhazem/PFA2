@@ -14,6 +14,7 @@ async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
     result = await db.execute(query)
     return result.scalar_one_or_none()
 
+
 async def create_user(db: AsyncSession, user_data: UserCreate) -> User:
     hashed_pwd = hash_password(user_data.password)
 
@@ -33,10 +34,10 @@ async def create_user(db: AsyncSession, user_data: UserCreate) -> User:
     logger.info("✅ User created: %s (id=%s)", new_user.email, new_user.id)
     return new_user
 
+
 async def authenticate_user(
-        db: AsyncSession, 
-        email: str, 
-        password: str) -> Optional[User]:
+    db: AsyncSession, email: str, password: str
+) -> Optional[User]:
     user = await get_user_by_email(db, email)
     if user is None:
         logger.debug("🔍 Authentication failed: user not found for email %s", email)

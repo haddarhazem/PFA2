@@ -1,5 +1,4 @@
 from dotenv import load_dotenv
-import os
 from app.firebase_config import FirebaseConfig
 from app.utils.logger import logger
 

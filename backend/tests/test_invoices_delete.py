@@ -22,10 +22,12 @@ TEST_STORAGE_PATH = f"invoices/{TEST_USER_ID}/{TEST_INVOICE_ID}/test.pdf"
 
 # --- Fixtures ---
 
+
 @pytest.fixture
 def test_user():
     """Fixture for a test user model."""
     return User(id=TEST_USER_ID, email="test@example.com", is_active=True)
+
 
 @pytest.fixture
 def mock_firestore_service():
@@ -33,10 +35,11 @@ def mock_firestore_service():
     mock = MagicMock()
     mock.get_invoice.return_value = {
         "user_id": str(TEST_USER_ID),
-        "storage_path": TEST_STORAGE_PATH
+        "storage_path": TEST_STORAGE_PATH,
     }
     mock.delete_invoice.return_value = True
     return mock
+
 
 @pytest.fixture
 def mock_storage_service():
@@ -44,6 +47,7 @@ def mock_storage_service():
     mock = MagicMock()
     mock.delete_invoice.return_value = True
     return mock
+
 
 @pytest.fixture
 def client(test_user, mock_firestore_service, mock_storage_service):
@@ -55,14 +59,16 @@ def client(test_user, mock_firestore_service, mock_storage_service):
     app.dependency_overrides[get_current_user] = lambda: test_user
     app.dependency_overrides[get_firestore_service] = lambda: mock_firestore_service
     app.dependency_overrides[get_storage_service] = lambda: mock_storage_service
-    
+
     c = TestClient(app)
     c.headers["Authorization"] = "Bearer faketoken"
     yield c
-    
+
     app.dependency_overrides = original_overrides
 
+
 # --- Test Cases ---
+
 
 def test_delete_invoice_success(client, mock_firestore_service, mock_storage_service):
     """Test 200 OK: Successful deletion of an owned invoice."""
@@ -71,9 +77,14 @@ def test_delete_invoice_success(client, mock_firestore_service, mock_storage_ser
     assert response.status_code == 200
     assert response.json() == {"message": "Invoice deleted successfully"}
 
-    mock_firestore_service.get_invoice.assert_called_once_with(TEST_INVOICE_ID, str(TEST_USER_ID))
+    mock_firestore_service.get_invoice.assert_called_once_with(
+        TEST_INVOICE_ID, str(TEST_USER_ID)
+    )
     mock_storage_service.delete_invoice.assert_called_once_with(TEST_STORAGE_PATH)
-    mock_firestore_service.delete_invoice.assert_called_once_with(TEST_INVOICE_ID, str(TEST_USER_ID))
+    mock_firestore_service.delete_invoice.assert_called_once_with(
+        TEST_INVOICE_ID, str(TEST_USER_ID)
+    )
+
 
 def test_delete_invoice_unauthorized():
     """Test 401 Unauthorized: Request without a valid token."""
@@ -82,7 +93,10 @@ def test_delete_invoice_unauthorized():
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid or expired token"
 
-def test_delete_invoice_not_found_or_not_owned(client, mock_firestore_service, mock_storage_service):
+
+def test_delete_invoice_not_found_or_not_owned(
+    client, mock_firestore_service, mock_storage_service
+):
     """Test 404 Not Found: Invoice ID does not exist or is not owned by the user."""
     mock_firestore_service.get_invoice.return_value = None
 
@@ -91,14 +105,21 @@ def test_delete_invoice_not_found_or_not_owned(client, mock_firestore_service, m
     assert response.status_code == 404
     assert response.json() == {"detail": "Invoice not found"}
 
-    mock_firestore_service.get_invoice.assert_called_once_with(TEST_INVOICE_ID, str(TEST_USER_ID))
+    mock_firestore_service.get_invoice.assert_called_once_with(
+        TEST_INVOICE_ID, str(TEST_USER_ID)
+    )
     mock_storage_service.delete_invoice.assert_not_called()
     mock_firestore_service.delete_invoice.assert_not_called()
 
-def test_delete_invoice_storage_failure_proceeds(client, mock_firestore_service, mock_storage_service):
+
+def test_delete_invoice_storage_failure_proceeds(
+    client, mock_firestore_service, mock_storage_service
+):
     """Test 200 OK (Partial Failure): Storage deletion fails, but Firestore deletion proceeds."""
+
     def raise_exception(*args, **kwargs):
         raise Exception("Connection timed out")
+
     mock_storage_service.delete_invoice.side_effect = raise_exception
 
     response = client.delete(f"/api/v1/invoices/{TEST_INVOICE_ID}")
@@ -107,14 +128,23 @@ def test_delete_invoice_storage_failure_proceeds(client, mock_firestore_service,
     assert response.json() == {"message": "Invoice deleted successfully"}
 
     # Verify all steps were still attempted
-    mock_firestore_service.get_invoice.assert_called_once_with(TEST_INVOICE_ID, str(TEST_USER_ID))
+    mock_firestore_service.get_invoice.assert_called_once_with(
+        TEST_INVOICE_ID, str(TEST_USER_ID)
+    )
     mock_storage_service.delete_invoice.assert_called_once_with(TEST_STORAGE_PATH)
-    mock_firestore_service.delete_invoice.assert_called_once_with(TEST_INVOICE_ID, str(TEST_USER_ID))
+    mock_firestore_service.delete_invoice.assert_called_once_with(
+        TEST_INVOICE_ID, str(TEST_USER_ID)
+    )
 
-def test_delete_invoice_firestore_failure_critical(client, mock_firestore_service, mock_storage_service):
+
+def test_delete_invoice_firestore_failure_critical(
+    client, mock_firestore_service, mock_storage_service
+):
     """Test 500: Firestore deletion fails after successful storage deletion."""
+
     def raise_exception(*args, **kwargs):
         raise Exception("DB write failed")
+
     mock_firestore_service.delete_invoice.side_effect = raise_exception
 
     response = client.delete(f"/api/v1/invoices/{TEST_INVOICE_ID}")
@@ -122,15 +152,22 @@ def test_delete_invoice_firestore_failure_critical(client, mock_firestore_servic
     assert response.status_code == 500
     assert response.json() == {"detail": "Delete failed. Please try again."}
 
-    mock_firestore_service.get_invoice.assert_called_once_with(TEST_INVOICE_ID, str(TEST_USER_ID))
+    mock_firestore_service.get_invoice.assert_called_once_with(
+        TEST_INVOICE_ID, str(TEST_USER_ID)
+    )
     mock_storage_service.delete_invoice.assert_called_once_with(TEST_STORAGE_PATH)
-    mock_firestore_service.delete_invoice.assert_called_once_with(TEST_INVOICE_ID, str(TEST_USER_ID))
+    mock_firestore_service.delete_invoice.assert_called_once_with(
+        TEST_INVOICE_ID, str(TEST_USER_ID)
+    )
 
-def test_delete_invoice_no_storage_path(client, mock_firestore_service, mock_storage_service):
+
+def test_delete_invoice_no_storage_path(
+    client, mock_firestore_service, mock_storage_service
+):
     """Test 200 OK: Invoice doc has no 'storage_path', should skip storage deletion."""
     mock_firestore_service.get_invoice.return_value = {
         "user_id": str(TEST_USER_ID),
-        "storage_path": None
+        "storage_path": None,
     }
 
     response = client.delete(f"/api/v1/invoices/{TEST_INVOICE_ID}")
@@ -139,6 +176,10 @@ def test_delete_invoice_no_storage_path(client, mock_firestore_service, mock_sto
     assert response.json() == {"message": "Invoice deleted successfully"}
 
     # Verify storage deletion was skipped but firestore deletion was not
-    mock_firestore_service.get_invoice.assert_called_once_with(TEST_INVOICE_ID, str(TEST_USER_ID))
+    mock_firestore_service.get_invoice.assert_called_once_with(
+        TEST_INVOICE_ID, str(TEST_USER_ID)
+    )
     mock_storage_service.delete_invoice.assert_not_called()
-    mock_firestore_service.delete_invoice.assert_called_once_with(TEST_INVOICE_ID, str(TEST_USER_ID))
+    mock_firestore_service.delete_invoice.assert_called_once_with(
+        TEST_INVOICE_ID, str(TEST_USER_ID)
+    )

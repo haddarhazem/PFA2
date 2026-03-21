@@ -37,7 +37,20 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-        
+          pip install bandit pip-audit
+
+      - name: Run Dependency SCAN (SCA)
+        run: | 
+          bandit -r app/ -c pyproject.toml --format json -o bandit_report.json || true
+          bandit -r app/ -c pyproject.toml
+
+      - name: Upload SAST report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-security-security
+          path: backend/bandit_report.json
+
       - name : Set up Firebase credentials
         run: | 
             echo '${{ secrets.FIREBASE_CREDENTIALS_JSON}}' > /tmp/firebase_credentials.json

@@ -35,3 +35,4 @@ httpx==0.28.1
 pre-commit==3.6.2
 black==24.2.0
 ruff==0.3.2
+bandit==1.7.8

@@ -36,37 +36,37 @@ class UserCreate(BaseModel):
     # ── Validators ──
     @field_validator("first_name", "last_name")
     @classmethod
-    def validate_name   (cls, v: str,info) -> str:
+    def validate_name(cls, v: str, info) -> str:
         """trim whitespace and validate length."""
-        v=v.strip()
+        v = v.strip()
         if len(v) < 2:
             raise ValueError(f"{info.field_name} must be at least 2 characters")
         return v
-    
+
     @field_validator("email")
     @classmethod
     def validate_email(cls, v: str) -> str:
         return v.strip().lower()
-    
+
     @field_validator("password")
     @classmethod
     def validate_password(cls, v: str) -> str:
-        if not re.search(r"[A-Z]",v):
+        if not re.search(r"[A-Z]", v):
             raise ValueError(
                 "Password must contain at least 8 characters, one uppercase, "
                 "one lowercase, one digit, and one special character"
             )
-        if not re.search(r"[a-z]",v):
+        if not re.search(r"[a-z]", v):
             raise ValueError(
                 "Password must contain at least 8 characters, one uppercase, "
                 "one lowercase, one digit, and one special character"
             )
-        if not re.search(r"\d",v):
+        if not re.search(r"\d", v):
             raise ValueError(
                 "Password must contain at least 8 characters, one uppercase, "
                 "one lowercase, one digit, and one special character"
             )
-        if not re.search(r"[!@#$%^&*(),.?\":{}|<>]",v):
+        if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", v):
             raise ValueError(
                 "Password must contain at least 8 characters, one uppercase, "
                 "one lowercase, one digit, and one special character"
@@ -85,7 +85,7 @@ class UserLogin(BaseModel):
     @classmethod
     def validate_email(cls, v: str) -> str:
         return v.strip().lower()
-    
+
 
 # ── Request: Update Profile ──
 class UserUpdate(BaseModel):
@@ -93,6 +93,7 @@ class UserUpdate(BaseModel):
 
     first_name: Optional[str] = Field(None, min_length=1, max_length=100)
     last_name: Optional[str] = Field(None, min_length=1, max_length=100)
+
 
 # ── Response: Register Success ──
 class RegisterResponse(BaseModel):
@@ -135,10 +136,10 @@ class TokenResponse(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={
             "exemple": {
-                "access_token":"eyJhbGciOiJIUzI1NiIs...",
-                "refresh_token":"eyJhbGciOiJIUzI1NiIs...",
-                "token_type":"bearer",
-                "message":"Login successful",
+                "access_token": "eyJhbGciOiJIUzI1NiIs...",
+                "refresh_token": "eyJhbGciOiJIUzI1NiIs...",
+                "token_type": "bearer",
+                "message": "Login successful",
             }
         }
     )
@@ -156,20 +157,18 @@ class TokenPayload(BaseModel):
 # ── Request: Refresh Token ──
 class RefreshTokenRequest(BaseModel):
     """Schema for refresh token request."""
+
     refresh_token: str = Field(..., min_length=1)
 
     model_config = ConfigDict(
-        json_schema_extra={
-            "example": {
-                "refresh_token": "eyJhbGciOiJIUzI1NiIs..."
-            }
-        }
+        json_schema_extra={"example": {"refresh_token": "eyJhbGciOiJIUzI1NiIs..."}}
     )
 
 
 # ── Response: Refresh Token Success ──
 class RefreshTokenResponse(BaseModel):
     """Schema for refresh token response with new access token."""
+
     access_token: str
     token_type: str = "bearer"
     message: str = "Token refreshed successfully"
@@ -183,10 +182,11 @@ class RefreshTokenResponse(BaseModel):
             }
         }
     )
-    
+
+
 class LogoutResponse(BaseModel):
     message: str = "Logged out successfully"
 
     model_config = ConfigDict(
         json_schema_extra={"example": {"message": "Logged out successfully"}}
-    ) 
+    )

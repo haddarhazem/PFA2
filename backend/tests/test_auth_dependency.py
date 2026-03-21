@@ -23,7 +23,13 @@ class _FakeDB:
 
 
 class _DummyUser:
-    def __init__(self, user_id="f7bdba5a-e28d-42b6-ada7-7c1a0fa73722", email="ahmed@example.com", role="user", is_active=True):
+    def __init__(
+        self,
+        user_id="f7bdba5a-e28d-42b6-ada7-7c1a0fa73722",
+        email="ahmed@example.com",
+        role="user",
+        is_active=True,
+    ):
         self.id = user_id
         self.email = email
         self.role = role
@@ -96,7 +102,9 @@ async def test_get_current_user_user_not_found(monkeypatch):
 
     monkeypatch.setattr(auth_dep, "verify_access_token", fake_verify_access_token)
 
-    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="valid.token")
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer", credentials="valid.token"
+    )
     db = _FakeDB(None)
 
     with pytest.raises(HTTPException) as exc:
@@ -113,7 +121,9 @@ async def test_get_current_user_inactive_user(monkeypatch):
 
     monkeypatch.setattr(auth_dep, "verify_access_token", fake_verify_access_token)
 
-    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="valid.token")
+    credentials = HTTPAuthorizationCredentials(
+        scheme="Bearer", credentials="valid.token"
+    )
     db = _FakeDB(_DummyUser(is_active=False))
 
     with pytest.raises(HTTPException) as exc:

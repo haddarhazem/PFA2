@@ -21,6 +21,7 @@ TEST_USER_ID = uuid.uuid4()
 
 # --- Fixtures ---
 
+
 @pytest.fixture
 def test_user():
     """Fixture for a test user model."""
@@ -35,6 +36,7 @@ def test_user():
         updated_at=datetime.now(timezone.utc),
     )
 
+
 @pytest.fixture
 def mock_db_session():
     """Fixture to mock the AsyncSession."""
@@ -46,6 +48,7 @@ def mock_db_session():
     session.rollback = AsyncMock()
     return session
 
+
 @pytest.fixture
 def client(test_user, mock_db_session):
     """
@@ -55,14 +58,16 @@ def client(test_user, mock_db_session):
     original_overrides = app.dependency_overrides.copy()
     app.dependency_overrides[get_current_user] = lambda: test_user
     app.dependency_overrides[get_db] = lambda: mock_db_session
-    
+
     c = TestClient(app)
     c.headers["Authorization"] = "Bearer faketoken"
     yield c
-    
+
     app.dependency_overrides = original_overrides
 
+
 # --- Test Cases: GET /me ---
+
 
 def test_get_me_success(client, test_user):
     """Test 200 OK: Successfully retrieves current user profile."""
@@ -75,6 +80,7 @@ def test_get_me_success(client, test_user):
     assert data["first_name"] == test_user.first_name
     assert data["last_name"] == test_user.last_name
 
+
 def test_get_me_unauthorized():
     """Test 401 Unauthorized: Requesting profile without a valid token."""
     unauth_client = TestClient(app)
@@ -82,7 +88,9 @@ def test_get_me_unauthorized():
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid or expired token"
 
+
 # --- Test Cases: PUT /me ---
+
 
 def test_update_profile_success(client, mock_db_session, test_user):
     """Test 200 OK: Successfully updates first_name and last_name."""
@@ -99,15 +107,17 @@ def test_update_profile_success(client, mock_db_session, test_user):
     mock_db_session.commit.assert_called_once()
     mock_db_session.refresh.assert_called_once_with(test_user)
 
+
 def test_update_profile_partial(client, mock_db_session, test_user):
     """Test 200 OK: Successfully updates only one field."""
-    update_data = {"first_name": "Jane"} # Omitting last_name
+    update_data = {"first_name": "Jane"}  # Omitting last_name
     response = client.put("/api/v1/auth/me", json=update_data)
 
     assert response.status_code == 200
     data = response.json()
     assert data["first_name"] == "Jane"
-    assert data["last_name"] == "Doe" # Original last name remains
+    assert data["last_name"] == "Doe"  # Original last name remains
+
 
 def test_update_profile_db_failure_rollback(client, mock_db_session, test_user):
     """Test 500: Fails gracefully and rolls back if DB commit fails."""

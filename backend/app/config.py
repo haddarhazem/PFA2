@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     DEBUG: bool = Field(default=True)
 
     # ── Server ──
-    HOST: str = Field(default="0.0.0.0")
+    HOST: str = Field(default="0.0.0.0")  # nosec B104
     PORT: int = Field(default=8000)
 
     # ── PostgreSQL ──

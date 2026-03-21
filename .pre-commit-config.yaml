@@ -28,6 +28,15 @@ repos:
         args: [--fix, --exit-non-zero-on-fix]
         files: ^backend/
 
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.7.8
+    hooks:
+      - id: bandit
+        name: bandit (SAST)
+        args: ["-ll"]
+        files: ^backend/
+        exclude: ^backend/tests/
+
   # ==========================================
   # FRONTEND HOOKS (Flutter / Dart)
   # ==========================================

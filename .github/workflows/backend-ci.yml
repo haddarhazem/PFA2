@@ -39,6 +39,9 @@ jobs:
           pip install -r requirements.txt
           pip install bandit pip-audit
 
+      - name: Run pip-audit (SCA)
+        run: pip-audit -r requirements.txt --ignore-vuln GHSA-wj6h-64fc-37mp --ignore-vuln GHSA-jr27-m4p2-rc6r
+
       - name: Run Dependency SCAN (SCA)
         run: | 
           bandit -r app/ -c pyproject.toml --format json -o bandit_report.json || true

@@ -16,7 +16,7 @@ repos:
         files: ^backend/
 
   - repo: https://github.com/psf/black
-    rev: 24.2.0
+    rev: 26.3.1
     hooks:
       - id: black
         files: ^backend/
@@ -36,6 +36,14 @@ repos:
         args: ["-ll"]
         files: ^backend/
         exclude: ^backend/tests/
+
+  - repo: https://github.com/pypa/pip-audit
+    rev: v2.7.3
+    hooks:
+      - id: pip-audit
+        args: ["-r", "backend/requirements.txt", "--ignore-vuln", "GHSA-wj6h-64fc-37mp", "--ignore-vuln", "GHSA-jr27-m4p2-rc6r"]
+        pass_filenames: false
+        files: ^backend/
 
   # ==========================================
   # FRONTEND HOOKS (Flutter / Dart)

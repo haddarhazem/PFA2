@@ -2,8 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/services/file_upload_service.dart';
-import 'package:invoice_scanner/services/firebase_storage_service.dart'; // ⭐ NEW
-import 'package:uuid/uuid.dart'; // ⭐ NEW
+import 'package:invoice_scanner/services/firebase_storage_service.dart';
+import 'package:uuid/uuid.dart';
 
 class UploadOptionsSheet extends StatefulWidget {
   const UploadOptionsSheet({super.key});
@@ -26,9 +26,8 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
   final FileUploadService _uploadService = FileUploadService();
-  final FirebaseStorageService _firebaseStorage =
-      FirebaseStorageService(); // ⭐ NEW
-  final _uuid = const Uuid(); // ⭐ NEW
+  final FirebaseStorageService _firebaseStorage = FirebaseStorageService();
+  final _uuid = const Uuid();
 
   @override
   void initState() {
@@ -58,44 +57,49 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
 
   /// Handle camera scan
   Future<void> _handleCamera() async {
-    Navigator.pop(context); // Close sheet first
-
     final File? imageFile = await _uploadService.pickFromCamera(context);
+    
+    // Check if widget is still mounted after the await
+    if (!mounted) return;
 
     if (imageFile != null) {
-      _handlePickedFile(imageFile, 'Camera');
+      await _handlePickedFile(imageFile, 'Camera');
+    } else {
+      Navigator.pop(context); // Close sheet if user cancelled the camera
     }
   }
 
   /// Handle gallery selection
   Future<void> _handleGallery() async {
-    Navigator.pop(context); // Close sheet first
-
     final File? imageFile = await _uploadService.pickFromGallery(context);
+    
+    if (!mounted) return;
 
     if (imageFile != null) {
-      _handlePickedFile(imageFile, 'Gallery');
+      await _handlePickedFile(imageFile, 'Gallery');
+    } else {
+      Navigator.pop(context); 
     }
   }
 
   /// Handle PDF file selection
   Future<void> _handleFiles() async {
-    Navigator.pop(context); // Close sheet first
-
     final File? pdfFile = await _uploadService.pickPDF(context);
+    
+    if (!mounted) return;
 
     if (pdfFile != null) {
-      _handlePickedFile(pdfFile, 'Files');
+      await _handlePickedFile(pdfFile, 'Files');
+    } else {
+      Navigator.pop(context);
     }
   }
 
   /// Process the picked file and upload to Firebase
   Future<void> _handlePickedFile(File file, String source) async {
-    // Get file info
     final fileSize = _uploadService.getFileSize(file);
     final fileExtension = _uploadService.getFileExtension(file);
 
-    // Log for debugging
     debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     debugPrint('📄 FILE PICKED:');
     debugPrint('   Source: $source');
@@ -112,10 +116,7 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
     );
 
     try {
-      // TODO: Get actual user ID from your auth system
       const String userId = 'user_123'; // ⭐ Replace with real user ID later
-
-      // Generate unique invoice ID
       final String invoiceId = _uuid.v4();
 
       // Upload to Firebase Storage
@@ -129,75 +130,60 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
       debugPrint('📄 Invoice ID: $invoiceId');
       debugPrint('🔗 Image URL: $imageUrl');
 
-      // Close loading dialog
-      if (context.mounted) Navigator.pop(context);
+      // Check mounted state before popping dialogs or showing snackbars
+      if (!mounted) return;
 
-      // Show success message
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('✅ Uploaded from $source'),
-                const SizedBox(height: 4),
-                Text(
-                  'Size: $fileSize | Type: $fileExtension',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                Text(
-                  'Invoice ID: $invoiceId',
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-            backgroundColor: AppColors.success,
-            duration: const Duration(seconds: 4),
-            behavior: SnackBarBehavior.floating,
-            action: SnackBarAction(
-              label: 'VIEW',
-              textColor: Colors.white,
-              onPressed: () {
-                // TODO: Navigate to invoice details
-                debugPrint('View invoice: $invoiceId');
-              },
-            ),
+      Navigator.pop(context); // Close the loading dialog
+      Navigator.pop(context); // Close the bottom sheet
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('✅ Uploaded from $source'),
+              const SizedBox(height: 4),
+              Text(
+                'Size: $fileSize | Type: $fileExtension',
+                style: const TextStyle(fontSize: 12),
+              ),
+              Text(
+                'Invoice ID: $invoiceId',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ],
           ),
-        );
-      }
-
-      // TODO: Send metadata to FastAPI backend
-      // await InvoiceApiService().createInvoice(
-      //   userId: userId,
-      //   invoiceId: invoiceId,
-      //   imageUrl: imageUrl,
-      // );
+          backgroundColor: AppColors.success,
+          duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: 'VIEW',
+            textColor: Colors.white,
+            onPressed: () {
+              debugPrint('View invoice: $invoiceId');
+            },
+          ),
+        ),
+      );
     } catch (e) {
-      // Close loading dialog
-      if (context.mounted) Navigator.pop(context);
+      if (!mounted) return;
 
-      // Show error message
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Upload failed: $e'),
-            backgroundColor: AppColors.error,
-            duration: const Duration(seconds: 4),
-          ),
-        );
-      }
+      Navigator.pop(context); // Close the loading dialog
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Upload failed: $e'),
+          backgroundColor: AppColors.error,
+          duration: const Duration(seconds: 4),
+        ),
+      );
 
       debugPrint('❌ Upload error: $e');
     }
   }
 
-  /// Process the invoice (kept for future use)
-  void _processInvoice(File file) {
-    // This method is now integrated into _handlePickedFile
-    // Keeping it here for backward compatibility
-    debugPrint('🔄 Processing invoice: ${file.path}');
-  }
+  // NOTE: _processInvoice has been removed as it was unused.
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +197,6 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // --- Header ---
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -226,8 +211,6 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
             ],
           ),
           const SizedBox(height: 30),
-
-          // --- Horizontal Options with Animation ---
           ScaleTransition(
             scale: _scaleAnimation,
             child: Row(
@@ -278,7 +261,7 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
             height: 60,
             width: 60,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: .1),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: color, size: 30),

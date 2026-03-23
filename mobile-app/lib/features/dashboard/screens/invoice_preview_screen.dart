@@ -144,7 +144,7 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
           width: 100,
           height: 100,
           decoration: BoxDecoration(
-            color: AppColors.error.withOpacity(0.1),
+            color: AppColors.error.withValues(alpha: .1),
             borderRadius: BorderRadius.circular(20),
           ),
           child: const Icon(

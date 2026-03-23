@@ -148,7 +148,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       _selectedFilter = null; // Clear filter
                     });
                   },
-                  backgroundColor: AppColors.primary.withOpacity(0.1),
+                  backgroundColor: AppColors.primary.withValues(alpha: 0.1),
                   labelStyle: const TextStyle(
                     color: AppColors.primary,
                     fontWeight: FontWeight.bold,
@@ -264,7 +264,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.1),
+                color: statusColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(

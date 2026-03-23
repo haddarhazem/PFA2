@@ -92,8 +92,8 @@ class _LoginFormState extends State<LoginForm> {
 
     try {
       // Step 3: Get input values
-      final email = _emailController.text.trim();
-      final password = _passwordController.text;
+      // final email = _emailController.text.trim();
+      // final password = _passwordController.text;
 
       // TODO: Replace with your actual API call
       // Example:

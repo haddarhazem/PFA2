@@ -128,9 +128,9 @@ class _SignupFormState extends State<SignupForm> {
     setState(() => _isLoading = true);
 
     try {
-      final name = _nameController.text.trim();
-      final email = _emailController.text.trim();
-      final password = _passwordController.text;
+      // final name = _nameController.text.trim();
+      // final email = _emailController.text.trim();
+      // final password = _passwordController.text;
 
       // TODO: Replace with your actual API call
       // await authService.signup(name, email, password);

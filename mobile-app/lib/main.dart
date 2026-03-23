@@ -16,11 +16,7 @@ void main() async {
   // Initialize Firebase with auto-generated config
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  runApp(
-    const ProviderScope(    
-      child: InvoiceApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: InvoiceApp()));
 }
 
 class InvoiceApp extends StatelessWidget {

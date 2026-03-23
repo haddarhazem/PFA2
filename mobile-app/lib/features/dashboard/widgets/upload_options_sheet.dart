@@ -58,7 +58,6 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
   /// Handle camera scan
   Future<void> _handleCamera() async {
     final File? imageFile = await _uploadService.pickFromCamera(context);
-    
 
     // Check if widget is still mounted after the await
     if (!mounted) return;
@@ -73,14 +72,14 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
   /// Handle gallery selection
   Future<void> _handleGallery() async {
     final File? imageFile = await _uploadService.pickFromGallery(context);
-    
 
     if (!mounted) return;
 
     if (imageFile != null) {
       await _handlePickedFile(imageFile, 'Gallery');
     } else {
-      Navigator.pop(context); 
+      Navigator.pop(context);
+      Navigator.pop(context);
       Navigator.pop(context);
     }
   }
@@ -88,7 +87,6 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
   /// Handle PDF file selection
   Future<void> _handleFiles() async {
     final File? pdfFile = await _uploadService.pickPDF(context);
-    
 
     if (!mounted) return;
 

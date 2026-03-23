@@ -59,9 +59,26 @@ app = FastAPI(
 )
 
 # ── CORS Middleware ──
+origins = [
+    "http://localhost",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://localhost:3000",  
+
+    # Flutter Android emulator
+    "http://10.0.2.2:8000",       # Android Studio emulator
+    "http://10.0.3.2:8000",
+
+    # Staging server
+    "http://209.38.201.133:8001",
+
+    # Production server
+    "http://209.38.201.133:8000", 
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # TODO: restrict in production
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

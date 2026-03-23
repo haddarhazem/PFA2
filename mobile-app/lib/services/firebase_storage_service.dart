@@ -105,7 +105,7 @@ class FirebaseStorageService {
   Future<bool> testConnection() async {
     try {
       // Try to get a reference - this will fail if Firebase isn't initialized
-      final testRef = _storage.ref('test');
+      _storage.ref('test');
       debugPrint('✅ Firebase Storage connection successful');
       return true;
     } catch (e) {

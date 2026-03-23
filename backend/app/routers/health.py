@@ -7,6 +7,7 @@ from app.utils.logger import logger
 
 router = APIRouter(tags=["System"])
 
+
 @router.get("/api/v1/health", status_code=status.HTTP_200_OK)
 async def health_check(db: AsyncSession = Depends(get_db)):
     """
@@ -21,5 +22,5 @@ async def health_check(db: AsyncSession = Depends(get_db)):
         logger.error("❌ Health check failed: Database connection error -> %s", str(e))
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Database connection failed"
+            detail="Database connection failed",
         )

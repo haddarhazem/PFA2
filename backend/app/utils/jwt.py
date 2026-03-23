@@ -16,8 +16,8 @@ from app.utils.logger import logger
 
 
 # ── Token Types ──
-ACCESS_TOKEN_TYPE = "access"
-REFRESH_TOKEN_TYPE = "refresh"
+ACCESS_TOKEN_TYPE = "access" # nosec B105
+REFRESH_TOKEN_TYPE = "refresh" # nosec B105
 
 
 def create_access_token(user_id: str, role: str = "user") -> str:

@@ -1,17 +1,18 @@
+# ruff: noqa: E402
 # ============================================
 # LOAD ENVIRONMENT VARIABLES FIRST
 # ============================================
 from dotenv import load_dotenv
+
 load_dotenv()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
-from sqlalchemy import text
 
 from app.config import settings
 from app.utils.logger import logger
-from app.database import init_db, close_db, async_session_factory
+from app.database import init_db, close_db
 from app.models import Base, User  # noqa: F401
 from app.routers.auth import router as auth_router
 from app.routers import invoices, health
@@ -30,12 +31,15 @@ async def lifespan(app: FastAPI):
     # Initialize Firebase (non-blocking)
     try:
         from app.firebase_config import FirebaseConfig
+
         FirebaseConfig.initialize()
         logger.info("✅ Firebase Admin SDK initialized")
     except FileNotFoundError as e:
         logger.warning("⚠️ Firebase not configured: %s (invoice features disabled)", e)
     except Exception as e:
-        logger.warning("⚠️ Firebase initialization failed: %s (invoice features disabled)", e)
+        logger.warning(
+            "⚠️ Firebase initialization failed: %s (invoice features disabled)", e
+        )
 
     yield
 
@@ -55,9 +59,26 @@ app = FastAPI(
 )
 
 # ── CORS Middleware ──
+origins = [
+    "http://localhost",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://localhost:3000",  
+
+    # Flutter Android emulator
+    "http://10.0.2.2:8000",       # Android Studio emulator
+    "http://10.0.3.2:8000",
+
+    # Staging server
+    "http://209.38.201.133:8001",
+
+    # Production server
+    "http://209.38.201.133:8000", 
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # TODO: restrict in production
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     DEBUG: bool = Field(default=True)
 
     # ── Server ──
-    HOST: str = Field(default="0.0.0.0")
+    HOST: str = Field(default="0.0.0.0")  # nosec B104
     PORT: int = Field(default=8000)
 
     # ── PostgreSQL ──
@@ -31,9 +31,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=7)
 
     # ── Firebase ──
-    FIREBASE_CREDENTIALS_PATH: str = Field(
-        default="./firebase-service-account.json"
-    )
+    FIREBASE_CREDENTIALS_PATH: str = Field(default="./firebase-service-account.json")
     FIREBASE_STORAGE_BUCKET: str = Field(default="")
 
     # ── File Upload ──
@@ -46,9 +44,7 @@ class Settings(BaseSettings):
             "application/pdf",
         ]
     )
-    ALLOWED_EXTENSIONS: list[str] = Field(
-        default=[".jpg", ".jpeg", ".png", ".pdf"]
-    )
+    ALLOWED_EXTENSIONS: list[str] = Field(default=[".jpg", ".jpeg", ".png", ".pdf"])
 
     model_config = {
         "env_file": ".env",

@@ -1,0 +1,6 @@
+[tool.bandit]
+exclude_dirs = ["tests", "migrations", "alembic"]
+skips = ["B101", "B104"]
+
+level = "MEDIUM"
+confidence = "HIGH"

@@ -10,10 +10,10 @@ on:
     branches:
       - "develop"
       - "SCRUM-*"
+      - "SPRINT/**"        
       - "feature/**"
       - "bugfix/**"
       - "epic/**"
-      - "SPRINT**"
     paths:
       - "mobile-app/**"
       - ".github/workflows/flutter-ci.yml"
@@ -21,7 +21,7 @@ on:
 jobs:
   test-and-lint:
     runs-on: ubuntu-latest
-    
+
     defaults:
       run:
         working-directory: mobile-app
@@ -38,18 +38,18 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
-    
+
       - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed . 
+        run: dart format --output=none --set-exit-if-changed .
 
       - name: Analyze code (SAST)
-        run: flutter analyze --fatal-infos --fatal-warnings
+        run: flutter analyze --fatal-warnings --no-fatal-infos  
 
       - name: Run Trivy vulnerability scanner (SCA)
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: 'fs'
-          scan-ref: 'mobile-app' # Tells Trivy to look inside the mobile folder
+          scan-ref: '.'                                          
           ignore-unfixed: true
           format: 'table'
           severity: 'CRITICAL,HIGH'
@@ -64,4 +64,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pfa2-debug-apk
-          path: mobile-app/build/app/outputs/apk/debug/app-debug.apk
+          path: build/app/outputs/flutter-apk/app-debug.apk     

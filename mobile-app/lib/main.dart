@@ -6,6 +6,7 @@ import 'package:invoice_scanner/features/auth/screens/login_screen.dart';
 import 'package:invoice_scanner/features/auth/screens/signup_screen.dart';
 import 'package:invoice_scanner/features/auth/screens/forgot_password_screen.dart';
 import 'features/dashboard/screens/dashboard_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Added async and Firebase initialization
 void main() async {
@@ -15,7 +16,11 @@ void main() async {
   // Initialize Firebase with auto-generated config
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  runApp(const InvoiceApp());
+  runApp(
+    const ProviderScope(    
+      child: InvoiceApp(),
+    ),
+  );
 }
 
 class InvoiceApp extends StatelessWidget {

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:invoice_scanner/core/network/auth_interceptor.dart';
+import 'package:invoice_scanner/core/network/token_refresh_interceptor.dart';
 import 'package:invoice_scanner/services/token_storage_service.dart';
 
 /// Central HTTP client for all API requests in the app
@@ -71,8 +72,8 @@ class ApiClient {
     // Add Authentication Interceptor (Injects Bearer token into requests)
     dio.interceptors.add(AuthInterceptor(TokenStorageService()));
 
-    // Interceptors will be added here in future steps (1.5)
-    // - 1.5: Handle 401 errors and refresh tokens
+    // Add Token Refresh Interceptor (Handles 401 errors and refreshes tokens)
+    dio.interceptors.add(TokenRefreshInterceptor(dio, TokenStorageService()));
   }
 
   /// Determine the base URL based on the environment

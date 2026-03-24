@@ -2,7 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/services/file_upload_service.dart';
-import 'package:invoice_scanner/services/firebase_storage_service.dart';
+// TODO: Uncomment when Firebase Storage service is available or replace with backend API
+// import 'package:invoice_scanner/services/firebase_storage_service.dart';
 import 'package:uuid/uuid.dart';
 
 class UploadOptionsSheet extends StatefulWidget {
@@ -26,7 +27,8 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
   final FileUploadService _uploadService = FileUploadService();
-  final FirebaseStorageService _firebaseStorage = FirebaseStorageService();
+  // TODO: Replace with backend API when ready (Epic 4)
+  // final FirebaseStorageService _firebaseStorage = FirebaseStorageService();
   final _uuid = const Uuid();
 
   @override
@@ -121,16 +123,17 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
       const String userId = 'user_123'; // ⭐ Replace with real user ID later
       final String invoiceId = _uuid.v4();
 
+      // TODO: Replace with backend API upload when ready (Epic 4)
       // Upload to Firebase Storage
-      final String imageUrl = await _firebaseStorage.uploadInvoiceImage(
-        userId: userId,
-        invoiceId: invoiceId,
-        file: file,
-      );
+      // final String imageUrl = await _firebaseStorage.uploadInvoiceImage(
+      //   userId: userId,
+      //   invoiceId: invoiceId,
+      //   file: file,
+      // );
 
-      debugPrint('✅ Firebase upload successful!');
+      debugPrint('✅ File ready for upload!');
       debugPrint('📄 Invoice ID: $invoiceId');
-      debugPrint('🔗 Image URL: $imageUrl');
+      // debugPrint('🔗 Image URL: $imageUrl');
 
       // Check mounted state before popping dialogs or showing snackbars
       if (!mounted) return;

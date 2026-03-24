@@ -14,33 +14,46 @@ import 'package:invoice_scanner/services/token_storage_service.dart';
 /// - Centralized configuration (base URL, timeouts)
 /// - Consistent behavior across all API calls
 ///
+/// Why accept TokenStorageService as parameter?
+/// - Allows Riverpod to inject the same instance everywhere
+/// - Avoids creating duplicate TokenStorageService instances
+/// - Makes testing easier with mock storage
+///
 /// Usage:
 /// ```dart
-/// var client = ApiClient();
+/// final client = ApiClient(tokenStorageService);
 /// var response = await client.get('/auth/profile');
 /// var loginResponse = await client.post('/auth/login', data: {'email': '...', 'password': '...'});
 /// ```
 class ApiClient {
   // Static instance - holds the one and only ApiClient object
-  static final ApiClient _instance = ApiClient._internal();
+  static ApiClient? _instance;
 
   // The actual Dio instance that makes HTTP requests
   late Dio dio;
 
+  // Store the token storage service for potential reuse
+  final TokenStorageService _tokenStorage;
+
   // Private constructor - prevents anyone from doing 'new ApiClient()'
-  // Only _internal() can create instances
-  ApiClient._internal() {
+  ApiClient._internal(this._tokenStorage) {
     _initializeDio();
   }
 
   // Factory constructor - returns the singleton instance
-  // Every time you call ApiClient(), this returns the SAME object
-  factory ApiClient() {
-    return _instance;
+  // Requires tokenStorage parameter to ensure proper dependency injection
+  factory ApiClient(TokenStorageService tokenStorage) {
+    _instance ??= ApiClient._internal(tokenStorage);
+    return _instance!;
+  }
+
+  /// Reset the singleton (useful for testing)
+  static void reset() {
+    _instance = null;
   }
 
   /// Initialize Dio with configuration
-  /// This runs once when the app starts
+  /// This runs once when the ApiClient is first created
   void _initializeDio() {
     // Create Dio instance with base options
     dio = Dio(
@@ -70,26 +83,26 @@ class ApiClient {
     );
 
     // Add Authentication Interceptor (Injects Bearer token into requests)
-    dio.interceptors.add(AuthInterceptor(TokenStorageService()));
+    // Uses the injected TokenStorageService to read tokens
+    dio.interceptors.add(AuthInterceptor(_tokenStorage));
 
     // Add Token Refresh Interceptor (Handles 401 errors and refreshes tokens)
-    dio.interceptors.add(TokenRefreshInterceptor(dio, TokenStorageService()));
+    // Uses the injected TokenStorageService to manage token updates
+    dio.interceptors.add(TokenRefreshInterceptor(dio, _tokenStorage));
   }
 
   /// Determine the base URL based on the environment
-  ///
-  /// In development: http://localhost:8000 (your local backend)
-  /// In production: https://api.yourdomain.com (your live server)
-  ///
-  /// Currently hardcoded to localhost for development.
-  /// TODO: Make this configurable via environment variables or build flavors
+  /// For now, returns localhost:8000 for development
+  /// In production, this would read from a config file or environment variable
   String _getBaseUrl() {
-    // For now, all environments use localhost
-    // In a real app, you'd check something like:
-    // if (const String.fromEnvironment('ENV') == 'prod') {
-    //   return 'https://api.yourdomain.com';
-    // }
+    // Development: local backend
     return 'http://localhost:8000';
+
+    // Production example:
+    // return const String.fromEnvironment(
+    //   'API_BASE_URL',
+    //   defaultValue: 'https://api.example.com',
+    // );
   }
 
   // ── HTTP METHODS ──
@@ -241,10 +254,11 @@ class ApiClient {
     );
   }
 
-  /// Reset the API client (useful for testing or logout)
+  /// Reset Dio configuration (clears interceptors and reinitializes)
+  /// Useful for logout or testing
   ///
-  /// This clears all interceptors and resets Dio configuration
-  void reset() {
+  /// Note: This is different from the static reset() which resets the singleton instance
+  void resetConfiguration() {
     dio.interceptors.clear();
     _initializeDio();
   }

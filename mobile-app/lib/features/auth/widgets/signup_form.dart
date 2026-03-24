@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
+import 'package:invoice_scanner/core/utils/password_validator.dart';
 
 /// **SIGN UP FORM WIDGET**
 /// Handles new user registration
@@ -76,20 +77,7 @@ class _SignupFormState extends State<SignupForm> {
   }
 
   String? _validatePassword(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Password is required';
-    }
-
-    if (value.length < 8) {
-      return 'Password must be at least 8 characters';
-    }
-
-    // Check for at least one number
-    if (!value.contains(RegExp(r'[0-9]'))) {
-      return 'Password must contain at least one number';
-    }
-
-    return null;
+    return PasswordValidator.validate(value);
   }
 
   String? _validateConfirmPassword(String? value) {

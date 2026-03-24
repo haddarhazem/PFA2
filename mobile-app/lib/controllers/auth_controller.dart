@@ -1,0 +1,79 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:invoice_scanner/core/providers/app_providers.dart';
+import 'package:invoice_scanner/models/auth_models.dart';
+
+/// Manages the authentication state of the application.
+/// State is [AsyncValue<UserResponse?>]:
+/// - AsyncData(UserResponse): User is authenticated
+/// - AsyncData(null): User is unauthenticated
+/// - AsyncLoading: App is checking status or authenticating
+/// - AsyncError: Authentication failed
+class AuthController extends AsyncNotifier<UserResponse?> {
+  @override
+  Future<UserResponse?> build() async {
+    return _startupCheck();
+  }
+
+  /// Checks if the user is already logged in on app startup.
+  Future<UserResponse?> _startupCheck() async {
+    final tokenStorage = ref.read(tokenStorageProvider);
+    final authRepo = ref.read(authRepositoryProvider);
+
+    final hasToken = await tokenStorage.hasToken();
+    if (!hasToken) {
+      return null; // Clearly unauthenticated
+    }
+
+    try {
+      // Attempt to fetch current user to verify token validity
+      // (Our network interceptors will automatically handle refresh if needed)
+      return await authRepo.getCurrentUser();
+    } catch (e) {
+      // If fetching user fails, tokens are completely invalid or expired.
+      // Clear storage to force a clean unauthenticated state.
+      await authRepo.logout();
+      return null;
+    }
+  }
+
+  /// Logs the user in and updates the state
+  Future<void> login(String email, String password) async {
+    state = const AsyncValue.loading();
+
+    state = await AsyncValue.guard(() async {
+      final authRepo = ref.read(authRepositoryProvider);
+      await authRepo.login(UserLogin(email: email, password: password));
+
+      // Fetch and return the newly authenticated user profile
+      return await authRepo.getCurrentUser();
+    });
+  }
+
+  /// Registers a new user and automatically logs them in
+  Future<void> register(UserCreate user) async {
+    state = const AsyncValue.loading();
+
+    state = await AsyncValue.guard(() async {
+      final authRepo = ref.read(authRepositoryProvider);
+      await authRepo.register(user);
+      await authRepo.login(
+        UserLogin(email: user.email, password: user.password),
+      );
+      return await authRepo.getCurrentUser();
+    });
+  }
+
+  /// Logs the user out and clears the state
+  Future<void> logout() async {
+    state = const AsyncValue.loading();
+    final authRepo = ref.read(authRepositoryProvider);
+    await authRepo.logout();
+    state = const AsyncValue.data(null); // Return to unauthenticated
+  }
+}
+
+/// Global provider for the AuthController
+final authControllerProvider =
+    AsyncNotifierProvider<AuthController, UserResponse?>(() {
+      return AuthController();
+    });

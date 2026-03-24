@@ -49,7 +49,7 @@ void main() {
 
     final hasToken = await tokenStorageService.hasToken();
     expect(hasToken, isFalse);
-    
+
     final accessToken = await tokenStorageService.getAccessToken();
     expect(accessToken, isNull);
   });

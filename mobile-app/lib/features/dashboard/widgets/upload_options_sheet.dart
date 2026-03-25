@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/services/file_upload_service.dart';
 import 'package:invoice_scanner/repositories/invoice_repository.dart';
 import 'package:invoice_scanner/core/network/api_client.dart';
 import 'package:invoice_scanner/services/token_storage_service.dart';
+import 'package:invoice_scanner/controllers/invoice_list_controller.dart';
 
-class UploadOptionsSheet extends StatefulWidget {
+class UploadOptionsSheet extends ConsumerStatefulWidget {
   const UploadOptionsSheet({super.key});
 
   // Static helper to show the modal
@@ -19,10 +21,10 @@ class UploadOptionsSheet extends StatefulWidget {
   }
 
   @override
-  State<UploadOptionsSheet> createState() => _UploadOptionsSheetState();
+  ConsumerState<UploadOptionsSheet> createState() => _UploadOptionsSheetState();
 }
 
-class _UploadOptionsSheetState extends State<UploadOptionsSheet>
+class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
@@ -190,6 +192,9 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
       debugPrint('✅ Backend upload successful!');
       debugPrint('📄 Invoice ID: ${response.invoiceId}');
       debugPrint('💬 Message: ${response.message}');
+
+      // Refresh the dashboard list to show the newly uploaded invoice!
+      ref.read(invoiceListControllerProvider.notifier).refresh();
 
       // Check mounted state before popping dialogs or showing snackbars
       if (!mounted) return;

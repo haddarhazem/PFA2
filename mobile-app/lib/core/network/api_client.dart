@@ -95,8 +95,10 @@ class ApiClient {
   /// For now, returns localhost:8000 for development
   /// In production, this would read from a config file or environment variable
   String _getBaseUrl() {
-    // Development: local backend
-    return 'http://localhost:8000';
+    // Development: local backend.
+    // NOTE: Use 10.0.2.2 for Android emulators to connect to the host machine's localhost.
+    // For iOS simulators or web testing, you would use http://localhost:8000
+    return 'http://10.0.2.2:8000';
 
     // Production example:
     // return const String.fromEnvironment(

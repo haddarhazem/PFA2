@@ -35,6 +35,8 @@ void main() {
       final client = ApiClient(tokenStorage);
       // Verify base URL is set to localhost:8000
       expect(client.dio.options.baseUrl, 'http://localhost:8000');
+      // Verify base URL is set to 10.0.2.2:8000 (Android emulator host)
+      expect(client.dio.options.baseUrl, 'http://10.0.2.2:8000');
     });
 
     test('ApiClient has correct timeouts set', () {

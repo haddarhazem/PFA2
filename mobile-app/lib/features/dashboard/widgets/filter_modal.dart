@@ -15,12 +15,10 @@ class _FilterModalState extends State<FilterModal> {
   String? _tempSelectedFilter;
 
   final List<String> _options = [
-    "Submitted",
     "Processing",
     "In approval",
     "Approved",
     "Rejected",
-    "To review",
     "Failed",
   ];
 

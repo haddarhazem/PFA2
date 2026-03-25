@@ -38,6 +38,15 @@ class InvoiceListController extends AsyncNotifier<List<InvoiceResponse>> {
     }
   }
 
+  /// Optimistically remove an invoice from the list after successful deletion
+  void removeInvoiceLocally(String invoiceId) {
+    if (state.value == null) return;
+    final currentInvoices = state.value!;
+    state = AsyncValue.data(
+      currentInvoices.where((inv) => inv.invoiceId != invoiceId).toList(),
+    );
+  }
+
   /// Refresh the list completely (useful for pull-to-refresh or after a new upload)
   Future<void> refresh() async {
     state = const AsyncValue.loading();

@@ -5,6 +5,7 @@ import '../widgets/filter_modal.dart';
 import '../widgets/upload_options_sheet.dart';
 import 'package:invoice_scanner/controllers/invoice_list_controller.dart';
 import 'package:invoice_scanner/models/invoice_models.dart';
+import 'package:invoice_scanner/features/dashboard/screens/invoice_details_screen.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -241,6 +242,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
       color: Colors.white,
       child: ListTile(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => InvoiceDetailsScreen(invoice: invoice),
+            ),
+          );
+        },
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: Container(
           padding: const EdgeInsets.all(10),

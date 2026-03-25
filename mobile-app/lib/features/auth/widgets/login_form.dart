@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
+import 'package:invoice_scanner/core/utils/password_validator.dart';
 
 /// **LOGIN FORM WIDGET**
 /// Handles user input, validation, and authentication
@@ -66,15 +67,7 @@ class _LoginFormState extends State<LoginForm> {
 
   /// Validates password
   String? _validatePassword(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Password is required';
-    }
-
-    if (value.length < 6) {
-      return 'Password must be at least 6 characters';
-    }
-
-    return null; // No error
+    return PasswordValidator.validate(value);
   }
 
   // ============================================

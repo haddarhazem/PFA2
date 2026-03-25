@@ -205,15 +205,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   Widget _buildInvoiceTile(InvoiceResponse invoice) {
     Color statusColor;
     switch (invoice.status.toLowerCase()) {
-      case "completed":
+      case "approved":
         statusColor = AppColors.success;
         break;
       case "failed":
+      case "rejected":
         statusColor = AppColors.error;
         break;
-      case "pending":
+      case "in approval":
+        statusColor = AppColors.warning; // Needs user attention
+        break;
       case "processing":
-        statusColor = AppColors.warning;
+        statusColor = Colors.blue; // System is working
         break;
       default:
         statusColor = Colors.grey;

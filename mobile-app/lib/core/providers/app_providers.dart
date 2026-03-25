@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/core/network/api_client.dart';
 import 'package:invoice_scanner/repositories/auth_repository.dart';
+import 'package:invoice_scanner/repositories/invoice_repository.dart';
 import 'package:invoice_scanner/services/token_storage_service.dart';
 
 /// Simple provider to verify Riverpod is working
@@ -34,4 +35,11 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   final tokenStorage = ref.watch(tokenStorageProvider);
   return AuthRepository(apiClient, tokenStorage);
+});
+
+/// Invoice Repository provider
+/// Depends on apiClientProvider
+final invoiceRepositoryProvider = Provider<InvoiceRepository>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  return InvoiceRepository(apiClient);
 });

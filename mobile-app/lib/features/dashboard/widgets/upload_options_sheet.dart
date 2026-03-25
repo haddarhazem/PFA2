@@ -4,6 +4,7 @@ import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/services/file_upload_service.dart';
 import 'package:invoice_scanner/repositories/invoice_repository.dart';
 import 'package:invoice_scanner/core/network/api_client.dart';
+import 'package:invoice_scanner/services/token_storage_service.dart';
 
 class UploadOptionsSheet extends StatefulWidget {
   const UploadOptionsSheet({super.key});
@@ -27,7 +28,7 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
   late Animation<double> _scaleAnimation;
   final FileUploadService _uploadService = FileUploadService();
   late final InvoiceRepository _invoiceRepository = InvoiceRepository(
-    ApiClient(),
+    ApiClient(TokenStorageService()),
   );
 
   @override

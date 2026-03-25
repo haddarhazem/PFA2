@@ -136,11 +136,47 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
     debugPrint('   Type: $fileExtension');
     debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
-    // Show loading dialog
+    // Create a reactive notifier for the upload progress
+    final ValueNotifier<int> uploadProgress = ValueNotifier<int>(0);
+
+    // Show reactive loading dialog
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
+      builder: (context) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: ValueListenableBuilder<int>(
+            valueListenable: uploadProgress,
+            builder: (context, progress, child) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Uploading Invoice...',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  LinearProgressIndicator(
+                    value: progress / 100.0,
+                    backgroundColor: Colors.grey[200],
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '$progress%',
+                    style: const TextStyle(fontSize: 14, color: Colors.grey),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
 
     try {
@@ -148,7 +184,7 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
       final response = await _invoiceRepository.uploadInvoice(file.path, (
         progress,
       ) {
-        debugPrint('Upload progress: $progress%');
+        uploadProgress.value = progress; // Update the UI in real-time
       });
 
       debugPrint('✅ Backend upload successful!');

@@ -2,9 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/services/file_upload_service.dart';
-// TODO: Uncomment when Firebase Storage service is available or replace with backend API
-// import 'package:invoice_scanner/services/firebase_storage_service.dart';
-import 'package:uuid/uuid.dart';
+import 'package:invoice_scanner/repositories/invoice_repository.dart';
+import 'package:invoice_scanner/core/network/api_client.dart';
 
 class UploadOptionsSheet extends StatefulWidget {
   const UploadOptionsSheet({super.key});
@@ -27,9 +26,9 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
   final FileUploadService _uploadService = FileUploadService();
-  // TODO: Replace with backend API when ready (Epic 4)
-  // final FirebaseStorageService _firebaseStorage = FirebaseStorageService();
-  final _uuid = const Uuid();
+  late final InvoiceRepository _invoiceRepository = InvoiceRepository(
+    ApiClient(),
+  );
 
   @override
   void initState() {
@@ -120,21 +119,16 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
     );
 
     try {
-      // TODO: Get real user ID from AuthRepository when ready (Epic 4)
-      // const String userId = 'user_123'; // ⭐ Replace with real user ID later
-      final String invoiceId = _uuid.v4();
+      // Upload to backend
+      final response = await _invoiceRepository.uploadInvoice(file.path, (
+        progress,
+      ) {
+        debugPrint('Upload progress: $progress%');
+      });
 
-      // TODO: Replace with backend API upload when ready (Epic 4)
-      // Upload to Firebase Storage
-      // final String imageUrl = await _firebaseStorage.uploadInvoiceImage(
-      //   userId: userId,
-      //   invoiceId: invoiceId,
-      //   file: file,
-      // );
-
-      debugPrint('✅ File ready for upload!');
-      debugPrint('📄 Invoice ID: $invoiceId');
-      // debugPrint('🔗 Image URL: $imageUrl');
+      debugPrint('✅ Backend upload successful!');
+      debugPrint('📄 Invoice ID: ${response.invoiceId}');
+      debugPrint('💬 Message: ${response.message}');
 
       // Check mounted state before popping dialogs or showing snackbars
       if (!mounted) return;
@@ -155,7 +149,7 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
                 style: const TextStyle(fontSize: 12),
               ),
               Text(
-                'Invoice ID: $invoiceId',
+                'Invoice ID: ${response.invoiceId}',
                 style: const TextStyle(fontSize: 12),
               ),
             ],
@@ -167,7 +161,7 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
             label: 'VIEW',
             textColor: Colors.white,
             onPressed: () {
-              debugPrint('View invoice: $invoiceId');
+              debugPrint('View invoice: ${response.invoiceId}');
             },
           ),
         ),

@@ -120,7 +120,8 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
     );
 
     try {
-      const String userId = 'user_123'; // ⭐ Replace with real user ID later
+      // TODO: Get real user ID from AuthRepository when ready (Epic 4)
+      // const String userId = 'user_123'; // ⭐ Replace with real user ID later
       final String invoiceId = _uuid.v4();
 
       // TODO: Replace with backend API upload when ready (Epic 4)

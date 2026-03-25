@@ -104,6 +104,30 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
     final fileSize = _uploadService.getFileSize(file);
     final fileExtension = _uploadService.getFileExtension(file);
 
+    // ============================================
+    // LOCAL VALIDATION (Size & Type)
+    // ============================================
+    final int sizeInBytes = file.lengthSync();
+    const int maxSize = 10 * 1024 * 1024; // 10MB
+
+    if (sizeInBytes > maxSize) {
+      _showErrorSnackBar('File is too large. Maximum size is 10MB.');
+      return; // Stop execution
+    }
+
+    // Check file extension safely
+    final String ext = file.path.split('.').last.toLowerCase();
+    const allowedExtensions = ['jpg', 'jpeg', 'png', 'pdf'];
+
+    if (!allowedExtensions.contains(ext)) {
+      _showErrorSnackBar('Unsupported file type. Allowed: JPG, PNG, PDF.');
+      return; // Stop execution
+    }
+
+    // ============================================
+    // PROCEED TO UPLOAD
+    // ============================================
+
     debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     debugPrint('📄 FILE PICKED:');
     debugPrint('   Source: $source');
@@ -171,20 +195,21 @@ class _UploadOptionsSheetState extends State<UploadOptionsSheet>
       if (!mounted) return;
 
       Navigator.pop(context); // Close the loading dialog
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Upload failed: $e'),
-          backgroundColor: AppColors.error,
-          duration: const Duration(seconds: 4),
-        ),
-      );
-
       debugPrint('❌ Upload error: $e');
     }
   }
 
-  // NOTE: _processInvoice has been removed as it was unused.
+  /// Helper to show error snackbars
+  void _showErrorSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppColors.error,
+        duration: const Duration(seconds: 4),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

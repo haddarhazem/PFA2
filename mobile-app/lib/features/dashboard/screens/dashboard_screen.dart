@@ -1,52 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../widgets/filter_modal.dart';
 import '../widgets/upload_options_sheet.dart';
+import 'package:invoice_scanner/controllers/invoice_list_controller.dart';
+import 'package:invoice_scanner/models/invoice_models.dart';
 
-class DashboardScreen extends StatefulWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   int _currentBottomNavIndex = 0;
   String? _selectedFilter; // Null means "Show All"
-
-  // 1. Master List of ALL Invoices (Mock Data)
-  final List<Map<String, String>> _allInvoices = [
-    {
-      "title": "Uber Ride",
-      "amount": "-\$24.00",
-      "date": "Today, 10:30 AM",
-      "status": "Submitted",
-    },
-    {
-      "title": "Amazon AWS",
-      "amount": "-\$120.50",
-      "date": "Yesterday",
-      "status": "Approved",
-    },
-    {
-      "title": "Client Lunch",
-      "amount": "-\$45.00",
-      "date": "Feb 14",
-      "status": "Rejected",
-    },
-    {
-      "title": "Office Supplies",
-      "amount": "-\$12.99",
-      "date": "Feb 10",
-      "status": "Submitted",
-    },
-    {
-      "title": "Apple Store",
-      "amount": "-\$999.00",
-      "date": "Jan 20",
-      "status": "Approved",
-    },
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -108,12 +77,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildExpensesView() {
-    // Logic to filter the list
-    final displayList = _selectedFilter == null
-        ? _allInvoices
-        : _allInvoices
-              .where((inv) => inv['status'] == _selectedFilter)
-              .toList();
+    // Watch the real data from Riverpod
+    final invoicesState = ref.watch(invoiceListControllerProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,9 +136,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
         // --- INVOICE LIST ---
         Expanded(
-          child: displayList.isEmpty
-              ? Center(child: Text("No $_selectedFilter invoices found"))
-              : ListView.builder(
+          child: invoicesState.when(
+            data: (invoices) {
+              // Local filtering based on backend status
+              final displayList = _selectedFilter == null
+                  ? invoices
+                  : invoices
+                        .where(
+                          (inv) =>
+                              inv.status.toLowerCase() ==
+                              _selectedFilter!.toLowerCase(),
+                        )
+                        .toList();
+
+              if (displayList.isEmpty) {
+                return Center(
+                  child: Text("No ${_selectedFilter ?? ''} invoices found"),
+                );
+              }
+
+              return RefreshIndicator(
+                onRefresh: () =>
+                    ref.read(invoiceListControllerProvider.notifier).refresh(),
+                child: ListView.builder(
                   padding: const EdgeInsets.fromLTRB(
                     16,
                     0,
@@ -182,10 +167,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ), // Extra bottom padding for FAB
                   itemCount: displayList.length,
                   itemBuilder: (context, index) {
-                    final invoice = displayList[index];
-                    return _buildInvoiceTile(invoice);
+                    return _buildInvoiceTile(displayList[index]);
                   },
                 ),
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, stack) => Center(child: Text('Error: $error')),
+          ),
         ),
       ],
     );
@@ -213,21 +202,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return const Center(child: Text("Profile Page"));
   }
 
-  Widget _buildInvoiceTile(Map<String, String> invoice) {
+  Widget _buildInvoiceTile(InvoiceResponse invoice) {
     Color statusColor;
-    switch (invoice['status']) {
-      case "Approved":
+    switch (invoice.status.toLowerCase()) {
+      case "completed":
         statusColor = AppColors.success;
         break;
-      case "Rejected":
+      case "failed":
         statusColor = AppColors.error;
         break;
-      case "Submitted":
+      case "pending":
+      case "processing":
         statusColor = AppColors.warning;
         break;
       default:
         statusColor = Colors.grey;
     }
+
+    // Parse amount from OCR if available
+    final amountStr = invoice.ocrResult?['total_amount'] != null
+        ? '\$${invoice.ocrResult!['total_amount']}'
+        : '-';
+
+    // Simple Date Formatting (YYYY-MM-DD)
+    final date = invoice.uploadedAt;
+    final dateStr =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -248,16 +248,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: const Icon(Icons.receipt, color: AppColors.primary),
         ),
         title: Text(
-          invoice['title']!,
+          invoice.originalFilename,
           style: const TextStyle(fontWeight: FontWeight.bold),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        subtitle: Text(invoice['date']!),
+        subtitle: Text(dateStr),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              invoice['amount']!,
+              amountStr,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
             ),
             const SizedBox(height: 4),
@@ -268,7 +270,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                invoice['status']!,
+                invoice.status.toUpperCase(),
                 style: TextStyle(
                   fontSize: 10,
                   color: statusColor,

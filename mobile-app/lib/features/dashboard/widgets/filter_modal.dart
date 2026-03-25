@@ -16,10 +16,12 @@ class _FilterModalState extends State<FilterModal> {
 
   final List<String> _options = [
     "Submitted",
+    "Processing",
     "In approval",
     "Approved",
     "Rejected",
     "To review",
+    "Failed",
   ];
 
   @override

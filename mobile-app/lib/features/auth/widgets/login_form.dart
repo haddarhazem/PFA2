@@ -1,23 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:invoice_scanner/controllers/auth_controller.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/core/utils/password_validator.dart';
 
 /// **LOGIN FORM WIDGET**
-/// Handles user input, validation, and authentication
+/// Handles user input, validation, and authentication with Riverpod integration
 ///
-/// WHY STATEFUL?
-/// - We need to track form state (email, password)
+/// WHY CONSUMER STATEFUL?
+/// - Form state (email, password) stored locally
 /// - Password visibility toggle requires state
 /// - Form validation needs to update UI
-/// - Loading state during API calls
-class LoginForm extends StatefulWidget {
+/// - Loading state and error handling via AuthController
+class LoginForm extends ConsumerStatefulWidget {
   const LoginForm({super.key});
 
   @override
-  State<LoginForm> createState() => _LoginFormState();
+  ConsumerState<LoginForm> createState() => _LoginFormState();
 }
 
-class _LoginFormState extends State<LoginForm> {
+class _LoginFormState extends ConsumerState<LoginForm> {
   // ============================================
   // STATE VARIABLES
   // ============================================
@@ -32,8 +34,8 @@ class _LoginFormState extends State<LoginForm> {
   /// Toggle password visibility
   bool _obscurePassword = true;
 
-  /// Loading state during login API call
-  bool _isLoading = false;
+  /// Error message to display
+  String? _errorMessage;
 
   // ============================================
   // CLEANUP
@@ -80,39 +82,43 @@ class _LoginFormState extends State<LoginForm> {
       return; // Stop if validation fails
     }
 
-    // Step 2: Show loading state
-    setState(() => _isLoading = true);
+    // Step 2: Clear previous error message
+    setState(() => _errorMessage = null);
 
+    // Step 3: Get input values
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    // Step 4: Call AuthController.login() via Riverpod
     try {
-      // Step 3: Get input values
-      // final email = _emailController.text.trim();
-      // final password = _passwordController.text;
+      await ref.read(authControllerProvider.notifier).login(email, password);
 
-      // TODO: Replace with your actual API call
-      // Example:
-      // await authService.login(email, password);
-
-      // Simulating API call
-      await Future.delayed(const Duration(seconds: 2));
-
-      // Step 4: Navigate to dashboard on success
+      // Step 5: Navigate to dashboard on success
       if (mounted) {
         Navigator.pushReplacementNamed(context, '/dashboard');
       }
     } catch (error) {
-      // Step 5: Show error message
+      // Step 6: Handle errors and update state
       if (mounted) {
+        setState(() {
+          // Provide user-friendly error messages based on exception type
+          if (error.toString().contains('401')) {
+            _errorMessage = 'Invalid email or password';
+          } else if (error.toString().contains('Connection')) {
+            _errorMessage = 'Network error. Please check your internet.';
+          } else {
+            _errorMessage = 'Login failed. Please try again.';
+          }
+        });
+
+        // Show error snackbar
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Login failed: $error'),
+            content: Text(_errorMessage!),
             backgroundColor: AppColors.error,
+            duration: const Duration(seconds: 4),
           ),
         );
-      }
-    } finally {
-      // Step 6: Hide loading state
-      if (mounted) {
-        setState(() => _isLoading = false);
       }
     }
   }
@@ -123,6 +129,11 @@ class _LoginFormState extends State<LoginForm> {
 
   @override
   Widget build(BuildContext context) {
+    // Watch the auth state to get loading status
+    final authState = ref.watch(authControllerProvider);
+
+    // Determine if we're currently loading
+    final isLoading = authState.isLoading;
     return Form(
       key: _formKey,
       child: Column(
@@ -134,7 +145,7 @@ class _LoginFormState extends State<LoginForm> {
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
-            enabled: !_isLoading,
+            enabled: !isLoading,
 
             // Styling (uses your app_theme.dart automatically)
             decoration: const InputDecoration(
@@ -156,7 +167,7 @@ class _LoginFormState extends State<LoginForm> {
             controller: _passwordController,
             obscureText: _obscurePassword,
             textInputAction: TextInputAction.done,
-            enabled: !_isLoading,
+            enabled: !isLoading,
 
             // Auto-submit on "Done" button
             onFieldSubmitted: (_) => _handleLogin(),
@@ -190,9 +201,9 @@ class _LoginFormState extends State<LoginForm> {
             width: double.infinity,
             height: 56,
             child: ElevatedButton(
-              onPressed: _isLoading ? null : _handleLogin,
+              onPressed: isLoading ? null : _handleLogin,
 
-              child: _isLoading
+              child: isLoading
                   ? const SizedBox(
                       width: 24,
                       height: 24,
@@ -253,11 +264,15 @@ class _LoginFormState extends State<LoginForm> {
     required String label,
     required VoidCallback onPressed,
   }) {
+    // Get loading state from Riverpod provider
+    final authState = ref.watch(authControllerProvider);
+    final isLoading = authState.isLoading;
+
     return SizedBox(
       width: double.infinity,
       height: 56,
       child: OutlinedButton.icon(
-        onPressed: _isLoading ? null : onPressed,
+        onPressed: isLoading ? null : onPressed,
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: AppColors.border),
           shape: RoundedRectangleBorder(

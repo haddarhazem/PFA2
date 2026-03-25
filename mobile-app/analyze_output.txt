@@ -1,0 +1,13 @@
+Analyzing mobile-app...                                         
+
+   info - Dangling library doc comment - lib\core\network\exceptions.dart:13:1 - dangling_library_doc_comments
+   info - Parameter 'message' could be a super parameter - lib\core\network\exceptions.dart:36:3 - use_super_parameters
+   info - Parameter 'message' could be a super parameter - lib\core\network\exceptions.dart:55:3 - use_super_parameters
+   info - Parameter 'message' could be a super parameter - lib\core\network\exceptions.dart:77:3 - use_super_parameters
+   info - Parameter 'message' could be a super parameter - lib\core\network\exceptions.dart:90:3 - use_super_parameters
+   info - Dangling library doc comment - lib\core\network\response_models.dart:19:1 - dangling_library_doc_comments
+   info - Angle brackets will be interpreted as HTML - lib\core\network\response_models.dart:24:64 - unintended_html_in_doc_comment
+   info - Angle brackets will be interpreted as HTML - lib\core\network\response_models.dart:291:39 - unintended_html_in_doc_comment
+   info - Angle brackets will be interpreted as HTML - lib\core\network\response_models.dart:340:39 - unintended_html_in_doc_comment
+
+9 issues found. (ran in 2.4s)

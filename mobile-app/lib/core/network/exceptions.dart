@@ -11,6 +11,7 @@
 /// - Type-safe error catching (catch specific exception types)
 /// - User-friendly error messages
 /// - Centralized error definitions
+library;
 
 /// Base exception class for all API-related errors
 abstract class AppException implements Exception {
@@ -34,8 +35,8 @@ abstract class AppException implements Exception {
 /// Suggestion: Show "Retry" button
 class AppNetworkException extends AppException {
   AppNetworkException({
-    String message = 'Network error. Please check your internet connection.',
-  }) : super(message: message);
+    super.message = 'Network error. Please check your internet connection.',
+  });
 }
 
 /// Thrown when the server returns a 5xx error
@@ -53,9 +54,9 @@ class AppServerException extends AppException {
   final int? statusCode;
 
   AppServerException({
-    String message = 'Server error. Please try again later.',
+    super.message = 'Server error. Please try again later.',
     this.statusCode,
-  }) : super(message: message);
+  });
 }
 
 /// Thrown when there are validation or client errors (4xx)
@@ -75,9 +76,9 @@ class AppValidationException extends AppException {
   final int? statusCode;
 
   AppValidationException({
-    String message = 'Validation error. Please check your input.',
+    super.message = 'Validation error. Please check your input.',
     this.statusCode,
-  }) : super(message: message);
+  });
 }
 
 /// Thrown when a request times out (no response within specified time)
@@ -87,6 +88,5 @@ class AppValidationException extends AppException {
 /// User should see: "Request took too long. Please try again."
 /// Suggestion: Allow user to retry or cancel
 class AppTimeoutException extends AppException {
-  AppTimeoutException({String message = 'Request timeout. Please try again.'})
-    : super(message: message);
+  AppTimeoutException({super.message = 'Request timeout. Please try again.'});
 }

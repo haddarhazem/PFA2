@@ -17,11 +17,12 @@
 ///   print(response.message);  // Error message from server
 /// }
 /// ```
+library;
 
-/// Generic wrapper for all API responses
+/// Generic wrapper for all API responses.
 ///
 /// Type parameter [T] represents the data type inside the response
-/// Examples: TokenResponse, InvoiceResponse, UserProfile, List<Invoice>
+/// Examples: TokenResponse, InvoiceResponse, UserProfile, List[Invoice]
 class ApiResponse<T> {
   /// The actual response data (parsed into type T)
   /// null if the response failed or data couldn't be parsed
@@ -61,7 +62,7 @@ class ApiResponse<T> {
   /// Example:
   /// ```dart
   /// // Backend returns JSON with access_token, user_id, etc.
-  /// final apiResponse = ApiResponse<TokenResponse>.fromJson(
+  /// final apiResponse = ApiResponse[TokenResponse].fromJson(
   ///   response.data,  // From Dio response
   ///   (json) => TokenResponse.fromJson(json),
   /// );
@@ -127,7 +128,7 @@ class ApiResponse<T> {
   ///
   /// Example:
   /// ```dart
-  /// return ApiResponse.success(
+  /// return ApiResponse[TokenResponse].success(
   ///   data: TokenResponse(...),
   ///   statusCode: 200,
   ///   message: 'Login successful',
@@ -288,7 +289,7 @@ class TokenResponse {
     required this.email,
   });
 
-  /// Parse from JSON (for ApiResponse<TokenResponse>.fromJson)
+  /// Parse from JSON (for `ApiResponse<TokenResponse>.fromJson`)
   /// Throws ArgumentError if required fields are missing
   factory TokenResponse.fromJson(dynamic json) {
     if (json is! Map<String, dynamic>) {
@@ -337,7 +338,7 @@ class UserResponse {
     this.lastName,
   });
 
-  /// Parse from JSON (for ApiResponse<UserResponse>.fromJson)
+  /// Parse from JSON (for `ApiResponse<UserResponse>.fromJson`)
   /// Throws ArgumentError if required fields are missing
   factory UserResponse.fromJson(dynamic json) {
     if (json is! Map<String, dynamic>) {

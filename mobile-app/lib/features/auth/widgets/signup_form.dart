@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:invoice_scanner/controllers/auth_controller.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
+import 'package:invoice_scanner/core/utils/password_validator.dart';
+import 'package:invoice_scanner/models/auth_models.dart';
 
 /// **SIGN UP FORM WIDGET**
-/// Handles new user registration
+/// Handles new user registration with Riverpod integration
 ///
 /// FIELDS:
-/// - Full Name
+/// - Full Name (split into firstName and lastName)
 /// - Email
 /// - Password
 /// - Confirm Password
-class SignupForm extends StatefulWidget {
+class SignupForm extends ConsumerStatefulWidget {
   const SignupForm({super.key});
 
   @override
-  State<SignupForm> createState() => _SignupFormState();
+  ConsumerState<SignupForm> createState() => _SignupFormState();
 }
 
-class _SignupFormState extends State<SignupForm> {
+class _SignupFormState extends ConsumerState<SignupForm> {
   // ============================================
   // STATE VARIABLES
   // ============================================
@@ -30,8 +34,10 @@ class _SignupFormState extends State<SignupForm> {
 
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
-  bool _isLoading = false;
   bool _agreeToTerms = false; // Terms and conditions checkbox
+
+  /// Error message to display
+  String? _errorMessage;
 
   // ============================================
   // CLEANUP
@@ -76,20 +82,7 @@ class _SignupFormState extends State<SignupForm> {
   }
 
   String? _validatePassword(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Password is required';
-    }
-
-    if (value.length < 8) {
-      return 'Password must be at least 8 characters';
-    }
-
-    // Check for at least one number
-    if (!value.contains(RegExp(r'[0-9]'))) {
-      return 'Password must contain at least one number';
-    }
-
-    return null;
+    return PasswordValidator.validate(value);
   }
 
   String? _validateConfirmPassword(String? value) {
@@ -125,35 +118,60 @@ class _SignupFormState extends State<SignupForm> {
       return;
     }
 
-    setState(() => _isLoading = true);
+    // Clear previous error message
+    setState(() => _errorMessage = null);
 
+    // Get input values
+    final fullName = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    // Split full name into first and last name
+    final nameParts = fullName.split(' ');
+    final firstName = nameParts[0];
+    final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
+
+    // Create UserCreate object
+    final userCreate = UserCreate(
+      email: email,
+      password: password,
+      firstName: firstName,
+      lastName: lastName,
+    );
+
+    // Call AuthController.register() via Riverpod
     try {
-      // final name = _nameController.text.trim();
-      // final email = _emailController.text.trim();
-      // final password = _passwordController.text;
+      await ref.read(authControllerProvider.notifier).register(userCreate);
 
-      // TODO: Replace with your actual API call
-      // await authService.signup(name, email, password);
-
-      // Simulating API call
-      await Future.delayed(const Duration(seconds: 2));
-
-      // On success, go to dashboard
+      // Navigate to dashboard on success
       if (mounted) {
         Navigator.pushReplacementNamed(context, '/dashboard');
       }
     } catch (error) {
+      // Handle errors and update state
       if (mounted) {
+        setState(() {
+          // Provide user-friendly error messages based on exception type
+          if (error.toString().contains('409')) {
+            _errorMessage =
+                'Email already exists. Please use a different email or try logging in.';
+          } else if (error.toString().contains('Connection')) {
+            _errorMessage = 'Network error. Please check your internet.';
+          } else if (error.toString().contains('Validation')) {
+            _errorMessage = 'Please check your input and try again.';
+          } else {
+            _errorMessage = 'Registration failed. Please try again.';
+          }
+        });
+
+        // Show error snackbar
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Sign up failed: $error'),
+            content: Text(_errorMessage!),
             backgroundColor: AppColors.error,
+            duration: const Duration(seconds: 4),
           ),
         );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
       }
     }
   }
@@ -164,6 +182,11 @@ class _SignupFormState extends State<SignupForm> {
 
   @override
   Widget build(BuildContext context) {
+    // Watch the auth state to get loading status
+    final authState = ref.watch(authControllerProvider);
+
+    // Determine if we're currently loading
+    final isLoading = authState.isLoading;
     return Form(
       key: _formKey,
       child: Column(
@@ -175,7 +198,7 @@ class _SignupFormState extends State<SignupForm> {
             controller: _nameController,
             keyboardType: TextInputType.name,
             textInputAction: TextInputAction.next,
-            enabled: !_isLoading,
+            enabled: !isLoading,
             textCapitalization: TextCapitalization.words,
 
             decoration: const InputDecoration(
@@ -196,7 +219,7 @@ class _SignupFormState extends State<SignupForm> {
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
-            enabled: !_isLoading,
+            enabled: !isLoading,
 
             decoration: const InputDecoration(
               labelText: 'Email',
@@ -216,7 +239,7 @@ class _SignupFormState extends State<SignupForm> {
             controller: _passwordController,
             obscureText: _obscurePassword,
             textInputAction: TextInputAction.next,
-            enabled: !_isLoading,
+            enabled: !isLoading,
 
             decoration: InputDecoration(
               labelText: 'Password',
@@ -245,7 +268,7 @@ class _SignupFormState extends State<SignupForm> {
             controller: _confirmPasswordController,
             obscureText: _obscureConfirmPassword,
             textInputAction: TextInputAction.done,
-            enabled: !_isLoading,
+            enabled: !isLoading,
 
             onFieldSubmitted: (_) => _handleSignup(),
 
@@ -280,7 +303,7 @@ class _SignupFormState extends State<SignupForm> {
             children: [
               Checkbox(
                 value: _agreeToTerms,
-                onChanged: _isLoading
+                onChanged: isLoading
                     ? null
                     : (value) {
                         setState(() => _agreeToTerms = value ?? false);
@@ -289,7 +312,7 @@ class _SignupFormState extends State<SignupForm> {
               ),
               Expanded(
                 child: GestureDetector(
-                  onTap: _isLoading
+                  onTap: isLoading
                       ? null
                       : () {
                           setState(() => _agreeToTerms = !_agreeToTerms);
@@ -326,9 +349,9 @@ class _SignupFormState extends State<SignupForm> {
             width: double.infinity,
             height: 56,
             child: ElevatedButton(
-              onPressed: _isLoading ? null : _handleSignup,
+              onPressed: isLoading ? null : _handleSignup,
 
-              child: _isLoading
+              child: isLoading
                   ? const SizedBox(
                       width: 24,
                       height: 24,
@@ -372,7 +395,7 @@ class _SignupFormState extends State<SignupForm> {
             width: double.infinity,
             height: 56,
             child: OutlinedButton.icon(
-              onPressed: _isLoading
+              onPressed: isLoading
                   ? null
                   : () {
                       ScaffoldMessenger.of(context).showSnackBar(

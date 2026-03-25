@@ -8,15 +8,21 @@ import 'package:invoice_scanner/models/auth_models.dart';
 /// - AsyncData(null): User is unauthenticated
 /// - AsyncLoading: App is checking status or authenticating
 /// - AsyncError: Authentication failed
+///
+/// **Session Expiry Handling:**
+/// When a 401 Unauthorized occurs that cannot be recovered (refresh token expired),
+/// the TokenRefreshInterceptor clears the stored tokens. This controller listens
+/// to token storage changes and automatically logs out the user, triggering
+/// the global session expiry redirect to LoginScreen.
 class AuthController extends AsyncNotifier<UserResponse?> {
   @override
   Future<UserResponse?> build() async {
-    return _startupCheck();
-  }
+    // Listen to token storage changes - if tokens are cleared by the interceptor,
+    // we need to invalidate this provider and return null (logged out state)
+    final tokenStorage = ref.watch(tokenStorageProvider);
 
-  /// Checks if the user is already logged in on app startup.
-  Future<UserResponse?> _startupCheck() async {
-    final tokenStorage = ref.read(tokenStorageProvider);
+    // This will invalidate the provider when token storage changes
+    await tokenStorage.hasToken();
     final authRepo = ref.read(authRepositoryProvider);
 
     final hasToken = await tokenStorage.hasToken();
@@ -69,6 +75,18 @@ class AuthController extends AsyncNotifier<UserResponse?> {
     final authRepo = ref.read(authRepositoryProvider);
     await authRepo.logout();
     state = const AsyncValue.data(null); // Return to unauthenticated
+  }
+
+  /// Called when session expires due to unrecoverable 401
+  /// This is triggered by the global session expiry listener in main.dart
+  Future<void> handleSessionExpiry() async {
+    final authRepo = ref.read(authRepositoryProvider);
+    try {
+      await authRepo.logout();
+    } catch (e) {
+      // Silently catch errors during logout in session expiry
+    }
+    state = const AsyncValue.data(null);
   }
 }
 

@@ -1,0 +1,75 @@
+name: API Tests - Postman Collection
+
+on:
+  push:
+    branches: [ develop, main ]
+  pull_request:
+    branches: [ develop, main ]
+
+jobs:
+  postman-tests:
+    runs-on: ubuntu-latest
+    
+    # Wait for backend to start if needed
+    services:
+      backend:
+        image: python:3.11
+        options: >-
+          --health-cmd "curl -f http://localhost:8000/api/v1/health || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      # Step 1: Checkout code
+      - uses: actions/checkout@v3
+      
+      # Step 2: Install Node.js (needed for Postman CLI)
+      - uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+      
+      # Step 3: Install Postman CLI
+      - name: Install Postman CLI
+        run: npm install -g postman@latest
+      
+      # Step 4: Run Postman Collection
+      - name: Run Postman API Tests
+        run: |
+          postman collection run postman/collections/PFA2_API_Complete.postman_collection.json \
+            --environment postman/globals/workspace.globals.yaml \
+            --reporters cli,json \
+            --reporter-json-export test-results.json
+        continue-on-error: true
+      
+      # Step 5: Upload test results
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: postman-test-results
+          path: test-results.json
+      
+      # Step 6: Comment on PR with results
+      - name: Comment PR with Test Results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const fs = require('fs');
+            const results = JSON.parse(fs.readFileSync('test-results.json', 'utf8'));
+            const passed = results.run.stats.assertions.passed;
+            const failed = results.run.stats.assertions.failed;
+            
+            const comment = `## API Tests Results
+            ✅ Passed: ${passed}
+            ❌ Failed: ${failed}
+            
+            [View Full Results](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})`;
+            
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });

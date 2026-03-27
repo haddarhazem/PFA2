@@ -1,0 +1,618 @@
+{
+  "info": {
+    "_postman_id": "8ddc7650-7d2b-4758-80e4-a2b14d0799c6",
+    "name": "PFA2 API - Complete",
+    "description": "Complete API collection for PFA2 Invoice Scanner\n\n- 6 Auth endpoints\n    \n- 4 Invoice endpoints\n    \n- 1 Health endpoint\n    \n\nBase URL: [http://localhost:8000](http://localhost:8000)  \nAccess Token: 15 minutes  \nRefresh Token: 7 days",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "50392053",
+    "_collection_link": "https://go.postman.co/collection/50392053-8ddc7650-7d2b-4758-80e4-a2b14d0799c6?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "🔐 Auth - No Token Required",
+      "item": [
+        {
+          "name": "1. Register - New User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('user_id', jsonData.user_id);",
+                  "    pm.environment.set('registered_email', jsonData.email);",
+                  "    console.log('✅ Registration successful!');",
+                  "    console.log('User ID: ' + jsonData.user_id);",
+                  "} else {",
+                  "    console.log('❌ Registration failed');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"TestPassword123!\",\n  \"first_name\": \"John\",\n  \"last_name\": \"Doe\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8000/api/v1/auth/register",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Create a new user account\n\n**Request Body:**\n\n- email: Valid email (must be unique)\n    \n- password: Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char\n    \n- first_name: 2+ characters\n    \n- last_name: 2+ characters\n    \n\n**Response:** 201 Created (user registered)"
+          },
+          "response": []
+        },
+        {
+          "name": "2. Register - Duplicate Email (409 Error)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 409) {",
+                  "    console.log('✅ Correctly returned 409 for duplicate email');",
+                  "} else {",
+                  "    console.log('❌ Expected 409, got ' + pm.response.code);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"TestPassword123!\",\n  \"first_name\": \"Jane\",\n  \"last_name\": \"Doe\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8000/api/v1/auth/register",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Try registering with same email twice\n\n**Expected:** 409 Conflict (Email already registered)"
+          },
+          "response": []
+        },
+        {
+          "name": "3. Login - Valid Credentials",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('access_token', jsonData.access_token);",
+                  "    pm.environment.set('refresh_token', jsonData.refresh_token);",
+                  "    console.log('✅ Login successful!');",
+                  "    console.log('Access Token saved to environment');",
+                  "} else {",
+                  "    console.log('❌ Login failed: ' + pm.response.code);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"TestPassword123!\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8000/api/v1/auth/login",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Sign in with email and password\n\n**Returns:**\n- access_token: Valid for 15 minutes\n- refresh_token: Valid for 7 days\n\n**Tip:** Token automatically saved to environment variable"
+          },
+          "response": []
+        },
+        {
+          "name": "4. Login - Wrong Password (401 Error)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 401) {",
+                  "    console.log('✅ Correctly returned 401 for wrong password');",
+                  "} else {",
+                  "    console.log('❌ Expected 401, got ' + pm.response.code);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"WrongPassword123!\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8000/api/v1/auth/login",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Try to login with wrong password\n\n**Expected:** 401 Unauthorized (Invalid email or password)"
+          },
+          "response": []
+        },
+        {
+          "name": "5. Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('access_token', jsonData.access_token);",
+                  "    console.log('✅ Token refreshed successfully!');",
+                  "    console.log('New access token saved');",
+                  "} else {",
+                  "    console.log('❌ Token refresh failed: ' + pm.response.code);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{refresh_token}}\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8000/api/v1/auth/refresh",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Get a new access token using refresh token\n\n**Requires:** refresh_token from login\n\n**Returns:** New access_token (valid for 15 min)\n\n**Note:** Automatically saves new token to environment"
+          },
+          "response": []
+        },
+        {
+          "name": "6. Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8000/api/v1/auth/logout",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Logout current session\n\n**Requires:** Bearer token in Authorization header\n\n**Response:** 200 (Logged out successfully)"
+          },
+          "response": []
+        }
+      ],
+      "description": "Authentication endpoints (register, login, refresh, logout)"
+    },
+    {
+      "name": "👤 Auth - Token Required",
+      "item": [
+        {
+          "name": "7. Get Current User Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8000/api/v1/auth/me",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Get current authenticated user's profile\n\n**Requires:** Bearer token\n\n**Returns:**\n- user_id\n- email\n- first_name\n- last_name\n- role\n- is_active\n- created_at"
+          },
+          "response": []
+        },
+        {
+          "name": "8. Update User Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Jonathan\",\n  \"last_name\": \"Smith\"\n}"
+            },
+            "url": {
+              "raw": "http://localhost:8000/api/v1/auth/me",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Update current user's profile\n\n**Requires:** Bearer token\n\n**Body Fields:**\n- first_name (optional): New first name\n- last_name (optional): New last name\n\n**Returns:** Updated user profile"
+          },
+          "response": []
+        }
+      ],
+      "description": "User profile endpoints (requires valid access token)"
+    },
+    {
+      "name": "📄 Invoices - Token Required",
+      "item": [
+        {
+          "name": "9. Upload Invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set('invoice_id', jsonData.invoice_id);",
+                  "    console.log('✅ Invoice uploaded successfully!');",
+                  "    console.log('Invoice ID: ' + jsonData.invoice_id);",
+                  "} else {",
+                  "    console.log('❌ Upload failed: ' + pm.response.code);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "value": null
+                }
+              ]
+            },
+            "url": {
+              "raw": "http://localhost:8000/api/v1/invoices/upload",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "invoices",
+                "upload"
+              ]
+            },
+            "description": "Upload invoice file\n\n**Requires:** Bearer token + file\n\n**File Requirements:**\n- Max size: 10MB\n- Allowed types: JPG, PNG, PDF\n\n**Response:** 201 Created (invoice_id returned)\n\n**To Test:**\n1. Click Body tab\n2. Select 'file' row\n3. Click 'Select Files' and pick a test PDF/JPG/PNG"
+          },
+          "response": []
+        },
+        {
+          "name": "10. List Invoices (with pagination)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8000/api/v1/invoices/?page=1&limit=20",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "invoices",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number (starts at 1)"
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Items per page (1-100)"
+                },
+                {
+                  "key": "status",
+                  "value": "pending",
+                  "description": "Filter by status: pending, processing, completed (optional)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "List all user's invoices with pagination\n\n**Requires:** Bearer token\n\n**Query Parameters:**\n- page: Page number (default: 1)\n- limit: Items per page (default: 20, max: 100)\n- status: Filter by status (optional)\n\n**Returns:**\n- invoices: Array of invoice objects\n- total: Total number of invoices\n- pages: Total pages\n- page: Current page\n- limit: Items per page"
+          },
+          "response": []
+        },
+        {
+          "name": "11. Get Invoice Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8000/api/v1/invoices/{{invoice_id}}",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "invoices",
+                "{{invoice_id}}"
+              ]
+            },
+            "description": "Get full details of a specific invoice\n\n**Requires:** Bearer token + invoice_id\n\n**Returns:**\n- invoice_id\n- original_filename\n- file_url (download link)\n- file_size_bytes\n- mime_type\n- status\n- classification (receipt/invoice/bill)\n- ocr_result (extracted text)\n- uploaded_at\n- processed_at"
+          },
+          "response": []
+        },
+        {
+          "name": "12. Delete Invoice",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "http://localhost:8000/api/v1/invoices/{{invoice_id}}",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "invoices",
+                "{{invoice_id}}"
+              ]
+            },
+            "description": "Delete an invoice\n\n**Requires:** Bearer token + invoice_id\n\n**Response:** 200 (Invoice deleted successfully)\n\n**Note:** Deletes both file from storage and metadata"
+          },
+          "response": []
+        }
+      ],
+      "description": "Invoice management (all require Bearer token)"
+    },
+    {
+      "name": "🏥 Health Check",
+      "item": [
+        {
+          "name": "13. Health Check - API+Database Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8000/api/v1/health",
+              "protocol": "http",
+              "host": [
+                "localhost"
+              ],
+              "port": "8000",
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            },
+            "description": "Check if API and database are running\n\n**No authentication required**\n\n**Response:**\n- status: \"healthy\" or \"unhealthy\"\n- database: \"connected\" or error message"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          ""
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "description": "Backend API base URL"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "description": "JWT access token (auto-saved after login)"
+    },
+    {
+      "key": "refresh_token",
+      "value": "",
+      "description": "JWT refresh token (auto-saved after login)"
+    },
+    {
+      "key": "invoice_id",
+      "value": "",
+      "description": "Invoice ID (auto-saved after upload)"
+    },
+    {
+      "key": "user_id",
+      "value": "",
+      "description": "User ID (auto-saved after registration)"
+    },
+    {
+      "key": "registered_email",
+      "value": "",
+      "description": "Email of registered user"
+    }
+  ]
+}

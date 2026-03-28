@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:invoice_scanner/features/dashboard/screens/crop_image_screen.dart';
 
 /// **FILE UPLOAD SERVICE**
 /// Handles all file picking operations:
@@ -55,20 +57,35 @@ class FileUploadService {
 
   Future<File?> pickFromGallery(BuildContext context) async {
     try {
-      // Check storage permission (for Android < 13)
+      // Request appropriate permission based on Android version
+      PermissionStatus status;
       if (Platform.isAndroid) {
-        final status = await Permission.storage.request();
+        // Android 13+ uses PHOTOS permission, older versions use STORAGE
+        final android = await DeviceInfoPlugin().androidInfo;
+        if (android.version.sdkInt >= 33) {
+          status = await Permission.photos.request();
+        } else {
+          status = await Permission.storage.request();
+        }
 
+        // Check if permission was granted
         if (!status.isGranted) {
-          // Android 13+ doesn't need storage permission for gallery
-          if (await Permission.photos.isDenied) {
-            if (context.mounted) {
-              _showPermissionDeniedDialog(context, 'Gallery');
-            }
-            return null;
+          if (context.mounted) {
+            _showPermissionDeniedDialog(context, 'Gallery');
           }
+          return null;
+        }
+      } else if (Platform.isIOS) {
+        status = await Permission.photos.request();
+        if (!status.isGranted) {
+          if (context.mounted) {
+            _showPermissionDeniedDialog(context, 'Gallery');
+          }
+          return null;
         }
       }
+
+      debugPrint('✅ Gallery permission granted, opening picker...');
 
       // Pick image from gallery
       final XFile? image = await _imagePicker.pickImage(
@@ -78,10 +95,15 @@ class FileUploadService {
         imageQuality: 85,
       );
 
-      if (image == null) return null;
+      if (image == null) {
+        debugPrint('Gallery cancelled by user');
+        return null;
+      }
 
+      debugPrint('✅ Image selected: ${image.path}');
       return File(image.path);
     } catch (e) {
+      debugPrint('❌ Gallery error: $e');
       if (context.mounted) {
         _showErrorSnackBar(context, 'Failed to pick image: $e');
       }
@@ -119,6 +141,47 @@ class FileUploadService {
       if (context.mounted) {
         _showErrorSnackBar(context, 'Failed to pick PDF: $e');
       }
+      return null;
+    }
+  }
+
+  // ============================================
+  // IMAGE CROPPING
+  // ============================================
+
+  /// Crop an image using the custom crop screen
+  /// Navigate to CropImageScreen and return the cropped image
+  Future<File?> cropImage(
+    File imageFile, {
+    bool canGoBack = true,
+    required BuildContext context,
+  }) async {
+    try {
+      // Verify the file exists
+      if (!await imageFile.exists()) {
+        debugPrint('❌ Image file does not exist at ${imageFile.path}');
+        return null;
+      }
+
+      debugPrint('🔪 Opening crop screen...');
+
+      // Navigate to crop screen and wait for result
+      final croppedFile = await Navigator.of(context).push<File?>(
+        MaterialPageRoute(
+          builder: (ctx) =>
+              CropImageScreen(imageFile: imageFile, canGoBack: canGoBack),
+        ),
+      );
+
+      if (croppedFile == null) {
+        debugPrint('❌ Crop cancelled by user');
+        return null;
+      }
+
+      debugPrint('✅ Image cropped successfully: ${croppedFile.path}');
+      return croppedFile;
+    } catch (e) {
+      debugPrint('❌ Error cropping image: $e');
       return null;
     }
   }

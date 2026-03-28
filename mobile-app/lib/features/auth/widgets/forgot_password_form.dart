@@ -127,6 +127,7 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,
             enabled: !_isLoading,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             onFieldSubmitted: (_) => _handleResetPassword(),
 

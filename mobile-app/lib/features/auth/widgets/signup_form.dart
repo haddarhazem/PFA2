@@ -39,6 +39,10 @@ class _SignupFormState extends ConsumerState<SignupForm> {
   /// Error message to display
   String? _errorMessage;
 
+  /// Flag to track if we just attempted registration
+  /// (prevents showing stale error states from other screens)
+  bool _attemptedRegistration = false;
+
   // ============================================
   // CLEANUP
   // ============================================
@@ -58,11 +62,24 @@ class _SignupFormState extends ConsumerState<SignupForm> {
 
   String? _validateName(String? value) {
     if (value == null || value.isEmpty) {
-      return 'Name is required';
+      return 'Full name is required';
     }
 
     if (value.length < 2) {
       return 'Name must be at least 2 characters';
+    }
+
+    // Check if user entered both first and last name
+    final nameParts = value.trim().split(' ');
+    if (nameParts.length < 2) {
+      return 'Please enter both first and last name';
+    }
+
+    // Validate each part is at least 2 characters
+    for (var part in nameParts) {
+      if (part.isEmpty || part.length < 2) {
+        return 'Each name part must be at least 2 characters';
+      }
     }
 
     return null;
@@ -118,8 +135,11 @@ class _SignupFormState extends ConsumerState<SignupForm> {
       return;
     }
 
-    // Clear previous error message
-    setState(() => _errorMessage = null);
+    // Mark that we're attempting registration
+    setState(() {
+      _errorMessage = null;
+      _attemptedRegistration = true;
+    });
 
     // Get input values
     final fullName = _nameController.text.trim();
@@ -140,40 +160,8 @@ class _SignupFormState extends ConsumerState<SignupForm> {
     );
 
     // Call AuthController.register() via Riverpod
-    try {
-      await ref.read(authControllerProvider.notifier).register(userCreate);
-
-      // Navigate to dashboard on success
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/dashboard');
-      }
-    } catch (error) {
-      // Handle errors and update state
-      if (mounted) {
-        setState(() {
-          // Provide user-friendly error messages based on exception type
-          if (error.toString().contains('409')) {
-            _errorMessage =
-                'Email already exists. Please use a different email or try logging in.';
-          } else if (error.toString().contains('Connection')) {
-            _errorMessage = 'Network error. Please check your internet.';
-          } else if (error.toString().contains('Validation')) {
-            _errorMessage = 'Please check your input and try again.';
-          } else {
-            _errorMessage = 'Registration failed. Please try again.';
-          }
-        });
-
-        // Show error snackbar
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_errorMessage!),
-            backgroundColor: AppColors.error,
-            duration: const Duration(seconds: 4),
-          ),
-        );
-      }
-    }
+    // The response (error or success) will be handled in build() via authState listener
+    await ref.read(authControllerProvider.notifier).register(userCreate);
   }
 
   // ============================================
@@ -187,10 +175,113 @@ class _SignupFormState extends ConsumerState<SignupForm> {
 
     // Determine if we're currently loading
     final isLoading = authState.isLoading;
+
+    // Listen for auth state changes to handle navigation and errors
+    ref.listen(authControllerProvider, (previous, next) {
+      next.when(
+        data: (user) {
+          if (user != null) {
+            setState(() {
+              _errorMessage = null;
+              _attemptedRegistration = false;
+            });
+            // Clear the entire navigation stack and navigate to dashboard
+            // This ensures no back button appears and behaves like direct login
+            Navigator.of(
+              context,
+            ).pushNamedAndRemoveUntil('/dashboard', (route) => false);
+          }
+        },
+        error: (error, stackTrace) {
+          final errorMsg = error.toString();
+          String displayMessage = 'Registration failed. Please try again.';
+
+          if (errorMsg.contains('already registered') ||
+              errorMsg.contains('already in use')) {
+            displayMessage = 'Email already in use';
+          } else if (errorMsg.contains('Connection')) {
+            displayMessage = 'Network error. Please check your internet.';
+          } else if (errorMsg.contains('Validation')) {
+            displayMessage = 'Please check your input and try again.';
+          }
+
+          setState(() => _errorMessage = displayMessage);
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(displayMessage),
+              backgroundColor: AppColors.error,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        },
+        loading: () {
+          setState(() => _errorMessage = null);
+        },
+      );
+    });
+
+    // Check for existing error state if widget was recreated AND we tried to register
+    if (authState.hasError && _errorMessage == null && _attemptedRegistration) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          authState.when(
+            data: (_) {},
+            error: (error, _) {
+              final errorMsg = error.toString();
+              String displayMessage = 'Registration failed. Please try again.';
+
+              if (errorMsg.contains('already registered') ||
+                  errorMsg.contains('already in use')) {
+                displayMessage = 'Email already in use';
+              } else if (errorMsg.contains('Connection')) {
+                displayMessage = 'Network error. Please check your internet.';
+              } else if (errorMsg.contains('Validation')) {
+                displayMessage = 'Please check your input and try again.';
+              }
+
+              setState(() => _errorMessage = displayMessage);
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(displayMessage),
+                  backgroundColor: AppColors.error,
+                  duration: const Duration(seconds: 3),
+                ),
+              );
+            },
+            loading: () {},
+          );
+        }
+      });
+    }
+
     return Form(
       key: _formKey,
       child: Column(
         children: [
+          // ============================================
+          // ERROR MESSAGE DISPLAY
+          // ============================================
+          if (_errorMessage != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.error.withOpacity(0.1),
+                border: Border.all(color: AppColors.error),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          if (_errorMessage != null) const SizedBox(height: 16),
+
           // ============================================
           // FULL NAME INPUT
           // ============================================
@@ -200,6 +291,7 @@ class _SignupFormState extends ConsumerState<SignupForm> {
             textInputAction: TextInputAction.next,
             enabled: !isLoading,
             textCapitalization: TextCapitalization.words,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             decoration: const InputDecoration(
               labelText: 'Full Name',
@@ -220,6 +312,7 @@ class _SignupFormState extends ConsumerState<SignupForm> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             enabled: !isLoading,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             decoration: const InputDecoration(
               labelText: 'Email',
@@ -240,6 +333,7 @@ class _SignupFormState extends ConsumerState<SignupForm> {
             obscureText: _obscurePassword,
             textInputAction: TextInputAction.next,
             enabled: !isLoading,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             decoration: InputDecoration(
               labelText: 'Password',
@@ -269,6 +363,7 @@ class _SignupFormState extends ConsumerState<SignupForm> {
             obscureText: _obscureConfirmPassword,
             textInputAction: TextInputAction.done,
             enabled: !isLoading,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             onFieldSubmitted: (_) => _handleSignup(),
 

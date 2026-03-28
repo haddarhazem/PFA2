@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/core/network/api_client.dart';
+import 'package:invoice_scanner/controllers/session_expiry_controller.dart';
 import 'package:invoice_scanner/repositories/auth_repository.dart';
 import 'package:invoice_scanner/repositories/invoice_repository.dart';
 import 'package:invoice_scanner/services/token_storage_service.dart';
@@ -42,4 +43,17 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 final invoiceRepositoryProvider = Provider<InvoiceRepository>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   return InvoiceRepository(apiClient);
+});
+
+/// Initialization provider - sets up session expiry callback
+/// This should be watched in main.dart to ensure the callback is registered
+final appInitializationProvider = FutureProvider<void>((ref) async {
+  final apiClient = ref.watch(apiClientProvider);
+  final sessionExpiryNotifier = ref.watch(sessionExpiryProvider.notifier);
+
+  // Set up the session expiry callback so the interceptor can notify the app
+  // when token refresh fails permanently
+  apiClient.setOnSessionExpiry(() {
+    sessionExpiryNotifier.handleUnrecoverable401();
+  });
 });

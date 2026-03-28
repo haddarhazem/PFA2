@@ -8,6 +8,7 @@ import 'package:invoice_scanner/features/auth/screens/forgot_password_screen.dar
 import 'features/dashboard/screens/dashboard_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
+import 'package:invoice_scanner/core/providers/app_providers.dart';
 
 // Added async and Firebase initialization
 void main() async {
@@ -15,16 +16,41 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize Firebase with auto-generated config
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    // Firebase may already be initialized by native code, ignore
+    if (!e.toString().contains('duplicate-app')) {
+      rethrow;
+    }
+  }
 
   runApp(const ProviderScope(child: InvoiceApp()));
 }
 
-class InvoiceApp extends ConsumerWidget {
+class InvoiceApp extends ConsumerStatefulWidget {
   const InvoiceApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<InvoiceApp> createState() => _InvoiceAppState();
+}
+
+class _InvoiceAppState extends ConsumerState<InvoiceApp> {
+  late bool _isInitialized;
+
+  @override
+  void initState() {
+    super.initState();
+    _isInitialized = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Initialize the app (sets up session expiry callback)
+    ref.watch(appInitializationProvider);
+
     // Watch the auth controller to determine route based on auth state
     final authState = ref.watch(authControllerProvider);
 
@@ -53,6 +79,19 @@ class InvoiceApp extends ConsumerWidget {
       }
     });
 
+    // Mark initialization complete once we get the first non-loading state
+    if (!_isInitialized) {
+      authState.maybeWhen(
+        data: (user) {
+          setState(() => _isInitialized = true);
+        },
+        error: (error, stackTrace) {
+          setState(() => _isInitialized = true);
+        },
+        orElse: () {},
+      );
+    }
+
     return MaterialApp(
       title: 'Invoice Scanner',
       debugShowCheckedModeBanner: false,
@@ -62,10 +101,19 @@ class InvoiceApp extends ConsumerWidget {
       // ============================================
       // ROUTING SETUP
       // ============================================
-      // Dynamically set home based on auth state
+      // Build home screen - don't recreate LoginScreen during login operations
       home: authState.when(
-        // User is loading (checking startup auth status)
-        loading: () => const _LoadingScreen(),
+        // Show loading screen only on app startup (before initialization)
+        loading: () {
+          if (_isInitialized) {
+            // App already initialized, show the current screen
+            // (don't show loading during login/signup operations)
+            return const LoginScreen();
+          } else {
+            // First app startup, show loading
+            return const _LoadingScreen();
+          }
+        },
 
         // User is authenticated - show dashboard
         data: (user) {

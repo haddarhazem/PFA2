@@ -43,6 +43,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   @override
   void dispose() {
     // IMPORTANT: Always dispose controllers to prevent memory leaks
+    print('🗑️  [DISPOSE] LoginForm disposing...');
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -52,24 +53,29 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   // VALIDATION LOGIC
   // ============================================
 
-  /// Validates email format
+  /// Validates email format (simple check for login)
   String? _validateEmail(String? value) {
     if (value == null || value.isEmpty) {
-      return 'Email is required';
+      return 'Enter email';
     }
 
     // Simple regex for email validation
     final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
     if (!emailRegex.hasMatch(value)) {
-      return 'Enter a valid email';
+      return 'Email incorrect';
     }
 
     return null; // No error
   }
 
-  /// Validates password
+  /// Validates password (simple check for login - detailed validation is for signup)
   String? _validatePassword(String? value) {
-    return PasswordValidator.validate(value);
+    if (value == null || value.isEmpty) {
+      return 'Enter password';
+    }
+    // For login, just check if password is not empty
+    // Detailed validation (8 chars, uppercase, etc) is only for signup
+    return null;
   }
 
   // ============================================
@@ -82,50 +88,14 @@ class _LoginFormState extends ConsumerState<LoginForm> {
       return; // Stop if validation fails
     }
 
-    // Step 2: Clear previous error message
-    setState(() => _errorMessage = null);
-
-    // Step 3: Get input values
+    // Step 2: Get input values
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
-    // Step 4: Call AuthController.login() via Riverpod
-    try {
-      await ref.read(authControllerProvider.notifier).login(email, password);
-
-      // Step 5: Navigate to dashboard on success
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/dashboard');
-      }
-    } catch (error) {
-      // Step 6: Handle errors and update state
-      if (mounted) {
-        setState(() {
-          // Provide user-friendly error messages based on exception type
-          if (error.toString().contains('401')) {
-            _errorMessage = 'Invalid email or password';
-          } else if (error.toString().contains('Connection')) {
-            _errorMessage = 'Network error. Please check your internet.';
-          } else {
-            _errorMessage = 'Login failed. Please try again.';
-          }
-        });
-
-        // Show error snackbar
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(_errorMessage!),
-            backgroundColor: AppColors.error,
-            duration: const Duration(seconds: 4),
-          ),
-        );
-      }
-    }
+    // Step 3: Call AuthController.login() via Riverpod
+    // The response (error or success) will be handled in build() via authState
+    await ref.read(authControllerProvider.notifier).login(email, password);
   }
-
-  // ============================================
-  // UI BUILD
-  // ============================================
 
   @override
   Widget build(BuildContext context) {
@@ -134,10 +104,89 @@ class _LoginFormState extends ConsumerState<LoginForm> {
 
     // Determine if we're currently loading
     final isLoading = authState.isLoading;
+
+    // Listen for auth state changes to handle navigation and errors
+    ref.listen(authControllerProvider, (previous, next) {
+      next.when(
+        data: (user) {
+          if (user != null) {
+            // Clear error message on successful login
+            setState(() => _errorMessage = null);
+            Navigator.pushReplacementNamed(context, '/dashboard');
+          }
+        },
+        error: (error, stackTrace) {
+          // Extract error message
+          final errorMsg = error.toString();
+          String displayMessage = 'Login failed. Please try again.';
+
+          if (errorMsg.contains('Invalid email or password') ||
+              errorMsg.contains('401')) {
+            displayMessage = 'Invalid email or password';
+          } else if (errorMsg.contains('Connection')) {
+            displayMessage = 'Network error. Please check your internet.';
+          }
+
+          setState(() => _errorMessage = displayMessage);
+        },
+        loading: () {
+          // Clear error when starting a new login attempt
+          setState(() => _errorMessage = null);
+        },
+      );
+    });
+
+    // Also check current state directly in case widget was recreated while error was active
+    if (authState.hasError && _errorMessage == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          authState.when(
+            data: (_) {},
+            error: (error, _) {
+              final errorMsg = error.toString();
+              String displayMessage = 'Login failed. Please try again.';
+
+              if (errorMsg.contains('Invalid email or password') ||
+                  errorMsg.contains('401')) {
+                displayMessage = 'Invalid email or password';
+              } else if (errorMsg.contains('Connection')) {
+                displayMessage = 'Network error. Please check your internet.';
+              }
+
+              setState(() => _errorMessage = displayMessage);
+            },
+            loading: () {},
+          );
+        }
+      });
+    }
+
     return Form(
       key: _formKey,
       child: Column(
         children: [
+          // ============================================
+          // ERROR MESSAGE DISPLAY
+          // ============================================
+          if (_errorMessage != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.error.withOpacity(0.1),
+                border: Border.all(color: AppColors.error),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                _errorMessage!,
+                style: const TextStyle(
+                  color: AppColors.error,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          if (_errorMessage != null) const SizedBox(height: 16),
+
           // ============================================
           // EMAIL INPUT
           // ============================================
@@ -146,6 +195,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             enabled: !isLoading,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             // Styling (uses your app_theme.dart automatically)
             decoration: const InputDecoration(
@@ -168,6 +218,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             obscureText: _obscurePassword,
             textInputAction: TextInputAction.done,
             enabled: !isLoading,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             // Auto-submit on "Done" button
             onFieldSubmitted: (_) => _handleLogin(),

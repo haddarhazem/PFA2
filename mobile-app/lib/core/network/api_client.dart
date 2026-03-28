@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:invoice_scanner/core/network/auth_interceptor.dart';
 import 'package:invoice_scanner/core/network/token_refresh_interceptor.dart';
 import 'package:invoice_scanner/services/token_storage_service.dart';
@@ -95,8 +96,9 @@ class ApiClient {
   /// For now, returns localhost:8000 for development
   /// In production, this would read from a config file or environment variable
   String _getBaseUrl() {
-    // Development: local backend
-    return 'http://localhost:8000';
+    // Development: Android emulator uses 10.0.2.2 to reach host machine
+    // On physical device or iOS, use 127.0.0.1
+    return 'http://10.0.2.2:8000';
 
     // Production example:
     // return const String.fromEnvironment(
@@ -261,5 +263,21 @@ class ApiClient {
   void resetConfiguration() {
     dio.interceptors.clear();
     _initializeDio();
+  }
+
+  /// Set the session expiry callback that will be called when refresh fails
+  /// This allows the token refresh interceptor to notify the app of session expiry
+  void setOnSessionExpiry(VoidCallback callback) {
+    // Find and update the TokenRefreshInterceptor with the callback
+    for (int i = 0; i < dio.interceptors.length; i++) {
+      if (dio.interceptors[i] is TokenRefreshInterceptor) {
+        dio.interceptors[i] = TokenRefreshInterceptor(
+          dio,
+          _tokenStorage,
+          onSessionExpiry: callback,
+        );
+        break;
+      }
+    }
   }
 }

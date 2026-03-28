@@ -61,30 +61,89 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
 
   /// Handle camera scan
   Future<void> _handleCamera() async {
-    final File? imageFile = await _uploadService.pickFromCamera(context);
+    try {
+      debugPrint('📸 Starting camera capture...');
+      final File? imageFile = await _uploadService.pickFromCamera(context);
 
-    // Check if widget is still mounted after the await
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (imageFile != null) {
-      await _handlePickedFile(imageFile, 'Camera');
-    } else {
-      Navigator.pop(context); // Close sheet if user cancelled the camera
+      if (imageFile != null) {
+        debugPrint('✅ Camera photo captured: ${imageFile.path}');
+
+        // Show crop screen
+        debugPrint('🔪 Starting crop...');
+        final File? croppedFile = await _uploadService.cropImage(
+          imageFile,
+          context: context,
+          canGoBack: true,
+        );
+
+        if (!mounted) return;
+
+        if (croppedFile != null) {
+          debugPrint('✅ Crop successful, uploading...');
+          await _handlePickedFile(croppedFile, 'Camera');
+        } else {
+          debugPrint('❌ Crop cancelled by user');
+          if (mounted && Navigator.canPop(context)) {
+            Navigator.pop(context);
+          }
+        }
+      } else {
+        debugPrint('❌ Camera cancelled by user');
+        if (mounted && Navigator.canPop(context)) {
+          Navigator.pop(context);
+        }
+      }
+    } catch (e) {
+      debugPrint('❌ Camera error: $e');
+      if (mounted) {
+        _showErrorSnackBar('Camera error: $e');
+      }
     }
   }
 
   /// Handle gallery selection
   Future<void> _handleGallery() async {
-    final File? imageFile = await _uploadService.pickFromGallery(context);
+    try {
+      debugPrint('🖼️  Starting gallery pick...');
+      final File? imageFile = await _uploadService.pickFromGallery(context);
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (imageFile != null) {
-      await _handlePickedFile(imageFile, 'Gallery');
-    } else {
-      Navigator.pop(context);
-      Navigator.pop(context);
-      Navigator.pop(context);
+      if (imageFile != null) {
+        debugPrint('✅ Gallery image selected: ${imageFile.path}');
+
+        // Show crop screen
+        debugPrint('🔪 Starting crop...');
+        final File? croppedFile = await _uploadService.cropImage(
+          imageFile,
+          context: context,
+          canGoBack: true,
+        );
+
+        if (!mounted) return;
+
+        if (croppedFile != null) {
+          debugPrint('✅ Crop successful, uploading...');
+          await _handlePickedFile(croppedFile, 'Gallery');
+        } else {
+          debugPrint('❌ Crop cancelled by user');
+          if (mounted && Navigator.canPop(context)) {
+            Navigator.pop(context);
+          }
+        }
+      } else {
+        debugPrint('❌ Gallery cancelled by user');
+        if (mounted && Navigator.canPop(context)) {
+          Navigator.pop(context);
+        }
+      }
+    } catch (e) {
+      debugPrint('❌ Gallery error: $e');
+      if (mounted) {
+        _showErrorSnackBar('Gallery error: $e');
+      }
     }
   }
 
@@ -95,9 +154,12 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
     if (!mounted) return;
 
     if (pdfFile != null) {
-      await _handlePickedFile(pdfFile, 'Files');
+      await _handlePickedFile(pdfFile, 'PDF');
     } else {
-      Navigator.pop(context);
+      // User cancelled file selection
+      if (mounted && Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
     }
   }
 
@@ -224,10 +286,10 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
           duration: const Duration(seconds: 4),
           behavior: SnackBarBehavior.floating,
           action: SnackBarAction(
-            label: 'VIEW',
+            label: 'CLOSE',
             textColor: Colors.white,
             onPressed: () {
-              debugPrint('View invoice: ${response.invoiceId}');
+              // Close snackbar
             },
           ),
         ),
@@ -236,6 +298,7 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
       if (!mounted) return;
 
       Navigator.pop(context); // Close the loading dialog
+      _showErrorSnackBar('Upload failed: ${e.toString()}');
       debugPrint('❌ Upload error: $e');
     }
   }
@@ -337,7 +400,7 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
           Text(
             label,
             style: const TextStyle(
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               fontSize: 14,
               color: AppColors.textPrimary,
             ),

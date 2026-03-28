@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
-import 'package:invoice_scanner/core/utils/password_validator.dart';
 
 /// **LOGIN FORM WIDGET**
 /// Handles user input, validation, and authentication with Riverpod integration

@@ -31,9 +31,6 @@ class _CropImageScreenState extends State<CropImageScreen> {
   double _cropRight = 0.9;
   double _cropBottom = 0.9;
 
-  // Tap position for dragging
-  Offset? _dragStart;
-
   @override
   void initState() {
     super.initState();

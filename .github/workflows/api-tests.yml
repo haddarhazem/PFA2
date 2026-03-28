@@ -49,8 +49,22 @@ jobs:
           FIREBASE_STORAGE_BUCKET: pfa2-storage
         run: |
           cd backend
-          uvicorn app.main:app --host 0.0.0.0 --port 8000 &
-          sleep 3
+          uvicorn app.main:app --host 0.0.0.0 --port 8000 > backend.log 2>&1 &
+          sleep 2
+      
+      - name: Wait for Backend to be Ready
+        run: |
+          for i in {1..30}; do
+            if curl -f http://localhost:8000/api/v1/health > /dev/null 2>&1; then
+              echo "✅ Backend is ready!"
+              exit 0
+            fi
+            echo "Attempt $i: Backend not ready yet, waiting..."
+            sleep 1
+          done
+          echo "❌ Backend failed to start"
+          cat backend/backend.log
+          exit 1
       
       - uses: actions/setup-node@v4
         with:

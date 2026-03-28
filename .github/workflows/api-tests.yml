@@ -44,7 +44,7 @@ jobs:
       
       - name: Start FastAPI Backend
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/pfa2_db
+          DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/pfa2_db
           FIREBASE_CREDENTIALS_PATH: credentials/firebase-service-account.json
           FIREBASE_STORAGE_BUCKET: pfa2-storage
         run: |

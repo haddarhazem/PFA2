@@ -7,6 +7,7 @@ import 'package:invoice_scanner/controllers/invoice_list_controller.dart';
 import 'package:invoice_scanner/models/invoice_models.dart';
 import 'package:invoice_scanner/features/dashboard/screens/invoice_details_screen.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
+import 'package:invoice_scanner/models/auth_models.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -21,14 +22,50 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Get the authenticated user's data
+    final authState = ref.watch(authControllerProvider);
+
+    // Listen for logout: when auth state changes to null, navigate to login
+    ref.listen<AsyncValue<UserResponse?>>(authControllerProvider, (
+      previous,
+      next,
+    ) {
+      next.when(
+        data: (user) {
+          if (user == null) {
+            // User was logged out, navigate to login screen
+            Navigator.of(
+              context,
+            ).pushNamedAndRemoveUntil('/login', (route) => false);
+          }
+        },
+        error: (error, stackTrace) {
+          // On error, navigate to login screen
+          Navigator.of(
+            context,
+          ).pushNamedAndRemoveUntil('/login', (route) => false);
+        },
+        loading: () {
+          // Still loading, do nothing
+        },
+      );
+    });
+
+    // Get user's first name for the greeting
+    final firstName = authState.maybeWhen(
+      data: (user) => user?.firstName ?? 'User',
+      orElse: () => 'User',
+    );
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        title: const Text(
-          "Hi, Hazem 👋",
-          style: TextStyle(
+        automaticallyImplyLeading: false,
+        title: Text(
+          "Hi, $firstName 👋",
+          style: const TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,
             fontSize: 24,
@@ -299,18 +336,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ),
         title: Text(
           invoice.originalFilename,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        subtitle: Text(dateStr),
+        subtitle: Text(
+          dateStr,
+          style: const TextStyle(color: AppColors.textSecondary),
+        ),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
               amountStr,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: AppColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 4),
             Container(

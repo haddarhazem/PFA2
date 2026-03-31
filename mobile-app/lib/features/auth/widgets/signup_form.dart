@@ -9,7 +9,8 @@ import 'package:invoice_scanner/models/auth_models.dart';
 /// Handles new user registration with Riverpod integration
 ///
 /// FIELDS:
-/// - Full Name (split into firstName and lastName)
+/// - First Name
+/// - Last Name
 /// - Email
 /// - Password
 /// - Confirm Password
@@ -27,7 +28,8 @@ class _SignupFormState extends ConsumerState<SignupForm> {
 
   final _formKey = GlobalKey<FormState>();
 
-  final _nameController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -49,7 +51,8 @@ class _SignupFormState extends ConsumerState<SignupForm> {
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _firstNameController.dispose();
+    _lastNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -60,26 +63,22 @@ class _SignupFormState extends ConsumerState<SignupForm> {
   // VALIDATION
   // ============================================
 
-  String? _validateName(String? value) {
+  String? _validateFirstName(String? value) {
     if (value == null || value.isEmpty) {
-      return 'Full name is required';
+      return 'First name is required';
     }
-
     if (value.length < 2) {
-      return 'Name must be at least 2 characters';
+      return 'First name must be at least 2 characters';
     }
+    return null;
+  }
 
-    // Check if user entered both first and last name
-    final nameParts = value.trim().split(' ');
-    if (nameParts.length < 2) {
-      return 'Please enter both first and last name';
+  String? _validateLastName(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Last name is required';
     }
-
-    // Validate each part is at least 2 characters
-    for (var part in nameParts) {
-      if (part.isEmpty || part.length < 2) {
-        return 'Each name part must be at least 2 characters';
-      }
+    if (value.length < 2) {
+      return 'Last name must be at least 2 characters';
     }
 
     return null;
@@ -142,14 +141,10 @@ class _SignupFormState extends ConsumerState<SignupForm> {
     });
 
     // Get input values
-    final fullName = _nameController.text.trim();
+    final firstName = _firstNameController.text.trim();
+    final lastName = _lastNameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
-
-    // Split full name into first and last name
-    final nameParts = fullName.split(' ');
-    final firstName = nameParts[0];
-    final lastName = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
 
     // Create UserCreate object
     final userCreate = UserCreate(
@@ -283,10 +278,10 @@ class _SignupFormState extends ConsumerState<SignupForm> {
           if (_errorMessage != null) const SizedBox(height: 16),
 
           // ============================================
-          // FULL NAME INPUT
+          // FIRST NAME INPUT
           // ============================================
           TextFormField(
-            controller: _nameController,
+            controller: _firstNameController,
             keyboardType: TextInputType.name,
             textInputAction: TextInputAction.next,
             enabled: !isLoading,
@@ -294,12 +289,32 @@ class _SignupFormState extends ConsumerState<SignupForm> {
             style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             decoration: const InputDecoration(
-              labelText: 'Full Name',
-              hintText: 'John Doe',
+              labelText: 'First Name',
               prefixIcon: Icon(Icons.person_outline),
             ),
 
-            validator: _validateName,
+            validator: _validateFirstName,
+          ),
+
+          const SizedBox(height: 16),
+
+          // ============================================
+          // LAST NAME INPUT
+          // ============================================
+          TextFormField(
+            controller: _lastNameController,
+            keyboardType: TextInputType.name,
+            textInputAction: TextInputAction.next,
+            enabled: !isLoading,
+            textCapitalization: TextCapitalization.words,
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
+
+            decoration: const InputDecoration(
+              labelText: 'Last Name',
+              prefixIcon: Icon(Icons.person_outline),
+            ),
+
+            validator: _validateLastName,
           ),
 
           const SizedBox(height: 16),

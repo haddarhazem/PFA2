@@ -4,6 +4,7 @@ import 'package:invoice_scanner/controllers/session_expiry_controller.dart';
 import 'package:invoice_scanner/repositories/auth_repository.dart';
 import 'package:invoice_scanner/repositories/invoice_repository.dart';
 import 'package:invoice_scanner/services/token_storage_service.dart';
+import 'package:invoice_scanner/services/file_upload_service.dart';
 
 /// Simple provider to verify Riverpod is working
 final appNameProvider = Provider<String>((ref) {
@@ -43,6 +44,12 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 final invoiceRepositoryProvider = Provider<InvoiceRepository>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   return InvoiceRepository(apiClient);
+});
+
+/// File Upload Service provider
+/// Centralizes file picking, cropping, and validation logic
+final fileUploadServiceProvider = Provider<FileUploadService>((ref) {
+  return FileUploadService();
 });
 
 /// Initialization provider - sets up session expiry callback

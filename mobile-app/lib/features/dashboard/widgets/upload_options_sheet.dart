@@ -2,11 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
-import 'package:invoice_scanner/services/file_upload_service.dart';
-import 'package:invoice_scanner/repositories/invoice_repository.dart';
-import 'package:invoice_scanner/core/network/api_client.dart';
-import 'package:invoice_scanner/services/token_storage_service.dart';
 import 'package:invoice_scanner/controllers/invoice_list_controller.dart';
+import 'package:invoice_scanner/core/providers/app_providers.dart';
 
 class UploadOptionsSheet extends ConsumerStatefulWidget {
   const UploadOptionsSheet({super.key});
@@ -28,10 +25,6 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
-  final FileUploadService _uploadService = FileUploadService();
-  late final InvoiceRepository _invoiceRepository = InvoiceRepository(
-    ApiClient(TokenStorageService()),
-  );
 
   @override
   void initState() {
@@ -62,8 +55,9 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
   /// Handle camera scan
   Future<void> _handleCamera() async {
     try {
+      final uploadService = ref.read(fileUploadServiceProvider);
       debugPrint('📸 Starting camera capture...');
-      final File? imageFile = await _uploadService.pickFromCamera(context);
+      final File? imageFile = await uploadService.pickFromCamera(context);
 
       if (!mounted) return;
 
@@ -72,7 +66,7 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
 
         // Show crop screen
         debugPrint('🔪 Starting crop...');
-        final File? croppedFile = await _uploadService.cropImage(
+        final File? croppedFile = await uploadService.cropImage(
           imageFile,
           context: context,
           canGoBack: true,
@@ -106,8 +100,9 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
   /// Handle gallery selection
   Future<void> _handleGallery() async {
     try {
+      final uploadService = ref.read(fileUploadServiceProvider);
       debugPrint('🖼️  Starting gallery pick...');
-      final File? imageFile = await _uploadService.pickFromGallery(context);
+      final File? imageFile = await uploadService.pickFromGallery(context);
 
       if (!mounted) return;
 
@@ -116,7 +111,7 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
 
         // Show crop screen
         debugPrint('🔪 Starting crop...');
-        final File? croppedFile = await _uploadService.cropImage(
+        final File? croppedFile = await uploadService.cropImage(
           imageFile,
           context: context,
           canGoBack: true,
@@ -149,7 +144,8 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
 
   /// Handle PDF file selection
   Future<void> _handleFiles() async {
-    final File? pdfFile = await _uploadService.pickPDF(context);
+    final uploadService = ref.read(fileUploadServiceProvider);
+    final File? pdfFile = await uploadService.pickPDF(context);
 
     if (!mounted) return;
 
@@ -165,8 +161,9 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
 
   /// Process the picked file and upload to Firebase
   Future<void> _handlePickedFile(File file, String source) async {
-    final fileSize = _uploadService.getFileSize(file);
-    final fileExtension = _uploadService.getFileExtension(file);
+    final uploadService = ref.read(fileUploadServiceProvider);
+    final fileSize = uploadService.getFileSize(file);
+    final fileExtension = uploadService.getFileExtension(file);
 
     // ============================================
     // LOCAL VALIDATION (Size & Type)
@@ -244,8 +241,9 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
     );
 
     try {
+      final invoiceRepository = ref.read(invoiceRepositoryProvider);
       // Upload to backend
-      final response = await _invoiceRepository.uploadInvoice(file.path, (
+      final response = await invoiceRepository.uploadInvoice(file.path, (
         progress,
       ) {
         uploadProgress.value = progress; // Update the UI in real-time

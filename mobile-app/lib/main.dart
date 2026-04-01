@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart';
 import 'package:invoice_scanner/core/theme/app_theme.dart';
 import 'package:invoice_scanner/features/auth/screens/login_screen.dart';
 import 'package:invoice_scanner/features/auth/screens/signup_screen.dart';
@@ -10,22 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
 import 'package:invoice_scanner/core/providers/app_providers.dart';
 
-// Added async and Firebase initialization
-void main() async {
-  // Ensures Flutter is initialized before Firebase
+void main() {
+  // Ensures Flutter is initialized before native plugins
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Initialize Firebase with auto-generated config
-  try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  } catch (e) {
-    // Firebase may already be initialized by native code, ignore
-    if (!e.toString().contains('duplicate-app')) {
-      rethrow;
-    }
-  }
 
   runApp(const ProviderScope(child: InvoiceApp()));
 }

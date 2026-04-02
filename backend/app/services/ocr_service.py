@@ -128,7 +128,11 @@ async def process_invoice_task(
             firestore_service.update_invoice, 
             invoice_id, 
             user_id, 
-            {"status": "completed", "ocr_result": ocr_result}
+            {
+                "status": "completed", 
+                "classification": "invoice", 
+                "ocr_result": ocr_result
+            }
         )
         
     except Exception as e:

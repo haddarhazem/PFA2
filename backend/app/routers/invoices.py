@@ -4,7 +4,7 @@ Handles invoice upload, retrieval, and deletion
 """
 
 from typing import Optional, List
-from fastapi import APIRouter, UploadFile, File, HTTPException, status, Depends, Query
+from fastapi import APIRouter, UploadFile, File, HTTPException, status, Depends, Query, BackgroundTasks
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from datetime import datetime, timezone
@@ -12,6 +12,7 @@ import uuid
 
 from app.services.firebase_storage_service import FirebaseStorageService
 from app.services.firestore_service import FirestoreService
+from app.services.ocr_service import process_invoice_task
 from app.dependencies.auth import get_current_user
 from app.models.user import User
 from app.utils.logger import logger
@@ -115,6 +116,7 @@ class InvoiceDetailResponse(BaseModel):
     },
 )
 async def upload_invoice(
+    background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
     storage_service: FirebaseStorageService = Depends(get_storage_service),
@@ -260,6 +262,17 @@ async def upload_invoice(
         )
 
         logger.info(f"🎉 Upload complete: {invoice_id}")
+        
+        # ============================================
+        # STEP 5: Queue Background OCR Task
+        # ============================================
+        background_tasks.add_task(
+            process_invoice_task,
+            invoice_id=invoice_id,
+            user_id=user_id,
+            storage_path=storage_path,
+            firestore_service=firestore_service
+        )
 
         return response
 

@@ -280,27 +280,40 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   Widget _buildInvoiceTile(InvoiceResponse invoice) {
     Color statusColor;
+    Widget statusIcon;
+
     switch (invoice.status.toLowerCase()) {
-      case "approved":
+      case "completed":
         statusColor = AppColors.success;
+        statusIcon = const Icon(Icons.check_circle, color: AppColors.success);
         break;
       case "failed":
-      case "rejected":
         statusColor = AppColors.error;
+        statusIcon = const Icon(Icons.error_outline, color: AppColors.error);
         break;
-      case "in approval":
-        statusColor = AppColors.warning; // Needs user attention
+      case "pending":
+        statusColor = Colors.orange;
+        statusIcon = const Icon(Icons.hourglass_empty, color: Colors.orange);
         break;
       case "processing":
-        statusColor = Colors.blue; // System is working
+        statusColor = Colors.blue;
+        statusIcon = const SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: Colors.blue,
+          ),
+        );
         break;
       default:
         statusColor = Colors.grey;
+        statusIcon = const Icon(Icons.receipt, color: Colors.grey);
     }
 
     // Parse amount from OCR if available
     final amountStr = invoice.ocrResult?['total_amount'] != null
-        ? '\$${invoice.ocrResult!['total_amount']}'
+        ? '${invoice.ocrResult!['total_amount']} TND'
         : '-';
 
     // Simple Date Formatting (YYYY-MM-DD)
@@ -332,7 +345,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             color: AppColors.background,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: const Icon(Icons.receipt, color: AppColors.primary),
+          child: statusIcon,
         ),
         title: Text(
           invoice.originalFilename,

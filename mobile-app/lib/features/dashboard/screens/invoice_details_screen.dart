@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/models/invoice_models.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../controllers/invoice_detail_provider.dart';
 
-class InvoiceDetailsScreen extends StatelessWidget {
+class InvoiceDetailsScreen extends ConsumerWidget {
   final InvoiceResponse invoice;
 
   const InvoiceDetailsScreen({super.key, required this.invoice});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final invoiceDetailAsync = ref.watch(
+      invoiceDetailProvider(invoice.invoiceId),
+    );
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -41,8 +47,21 @@ class InvoiceDetailsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            // Placeholder for SCRUM-103 (Render OCR Data)
-            _buildOcrDataPlaceholder(),
+
+            // Render OCR Data dynamically using Riverpod
+            invoiceDetailAsync.when(
+              data: (detailedInvoice) {
+                if (detailedInvoice.ocrResult == null) {
+                  return const Text("No OCR data available yet.");
+                }
+                return _buildOcrDataView(detailedInvoice.ocrResult!);
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, stack) => Text(
+                'Failed to load details: $err',
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
 
             const SizedBox(height: 24),
             const Text(
@@ -127,21 +146,83 @@ class InvoiceDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildOcrDataPlaceholder() {
+  Widget _buildOcrDataView(Map<String, dynamic> ocrResult) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: Colors.grey.shade200),
       ),
-      child: const Center(
-        child: Text(
-          "OCR Data UI will be built here (SCRUM-103)",
-          style: TextStyle(color: Colors.grey),
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildDataRow(
+            "Vendor",
+            ocrResult['vendor_name']?.toString() ?? 'Unknown',
+          ),
+          const Divider(height: 24),
+
+          _buildDataRow(
+            "Buyer",
+            ocrResult['buyer_name']?.toString() ?? 'Unknown',
+          ),
+          const Divider(height: 24),
+
+          _buildDataRow(
+            "Matricule Fiscal",
+            ocrResult['matricule_fiscal']?.toString() ?? 'Unknown',
+          ),
+          const Divider(height: 24),
+
+          _buildDataRow(
+            "Date",
+            ocrResult['invoice_date']?.toString() ?? 'Unknown',
+          ),
+          const Divider(height: 24),
+
+          _buildDataRow(
+            "Total Amount",
+            "${ocrResult['total_amount'] ?? '0.00'} ${ocrResult['currency'] ?? 'TND'}",
+          ),
+          const Divider(height: 24),
+
+          _buildDataRow(
+            "TVA Amount",
+            "${ocrResult['tva_amount'] ?? '0.00'} ${ocrResult['currency'] ?? 'TND'}",
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildDataRow(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 3,
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.bold,
+            ),
+            textAlign: TextAlign.right,
+          ),
+        ),
+      ],
     );
   }
 

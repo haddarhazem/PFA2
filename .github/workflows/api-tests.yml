@@ -33,9 +33,9 @@ jobs:
           mkdir -p backend/credentials
           echo '${{ secrets.FIREBASE_CREDENTIALS_JSON }}' > backend/credentials/firebase-service-account.json
       
-      - uses: actions/setup-python@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
       
       - name: Install Backend Dependencies
         run: |
@@ -78,7 +78,6 @@ jobs:
           newman run "postman/collections/PFA2 API - Complete.postman_collection.json" \
             --reporters cli,json \
             --reporter-json-export results.json
-        continue-on-error: true
       
       - name: Upload Test Results
         if: always()

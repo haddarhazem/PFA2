@@ -3,6 +3,8 @@ Firebase Storage Service
 Handles file uploads and deletions to Firebase Storage
 """
 
+import os
+import tempfile
 from typing import BinaryIO, Tuple
 from datetime import timedelta
 import mimetypes
@@ -124,6 +126,40 @@ class FirebaseStorageService:
             # Per EP10: Log orphaned file but don't block user
             logger.error(f"🚨 ORPHANED FILE: {storage_path}")
             raise Exception(f"File storage is temporarily unavailable: {str(e)}")
+
+    def download_to_temp(self, storage_path: str) -> str:
+        """
+        Download a file from Firebase Storage to a local temporary file.
+        Required for Docling OCR processing (SCRUM-95).
+
+        Args:
+            storage_path: Full path in Storage
+
+        Returns:
+            str: Path to the local temporary file
+
+        Raises:
+            Exception: If download fails or file not found
+        """
+        try:
+            logger.info(f"📥 Initiating download to temp for: {storage_path}")
+            
+            blob = self.bucket.blob(storage_path)
+            if not blob.exists():
+                logger.error(f"❌ File not found in storage: {storage_path}")
+                raise FileNotFoundError(f"File not found: {storage_path}")
+
+            # Create a named temp file, preserving the file extension for Docling
+            _, ext = os.path.splitext(storage_path)
+            fd, temp_path = tempfile.mkstemp(suffix=ext)
+            os.close(fd)  # Close the file descriptor immediately to avoid locking issues
+
+            blob.download_to_filename(temp_path)
+            logger.info(f"✅ Downloaded to temporary path: {temp_path}")
+            return temp_path
+        except Exception as e:
+            logger.error(f"❌ Failed to download file to temp: {str(e)}")
+            raise Exception(f"Failed to download file for processing: {str(e)}")
 
     def file_exists(self, storage_path: str) -> bool:
         """

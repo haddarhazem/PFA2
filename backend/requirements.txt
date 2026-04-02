@@ -137,7 +137,7 @@ pkginfo==1.12.1.2
 platformdirs==4.5.1
 pluggy==1.6.0
 poetry==2.3.3
-poetry-core==2.3.1
+poetry-core==2.3.2
 polyfactory==3.3.0
 pre-commit==3.6.2
 preshed==3.0.12

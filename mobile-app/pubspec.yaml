@@ -40,7 +40,7 @@ dependencies:
   http: ^1.2.0
   flutter_secure_storage: ^9.2.2
   dio: ^5.4.3
-  syncfusion_flutter_pdfviewer: ^26.2.14
+  syncfusion_flutter_pdfviewer: ^27.1.0
   # Utilities
   uuid: ^4.5.1
 

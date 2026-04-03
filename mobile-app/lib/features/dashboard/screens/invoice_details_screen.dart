@@ -4,6 +4,7 @@ import 'package:invoice_scanner/models/invoice_models.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../controllers/invoice_detail_provider.dart';
 import '../widgets/ocr_data_widget.dart';
+import '../widgets/document_viewer_widget.dart';
 
 class InvoiceDetailsScreen extends ConsumerWidget {
   final InvoiceResponse invoice;
@@ -74,8 +75,25 @@ class InvoiceDetailsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            // Placeholder for SCRUM-104 (PDF/Image Viewer)
-            _buildDocumentPlaceholder(),
+
+            // Render Document Viewer dynamically
+            invoiceDetailAsync.when(
+              data: (detailedInvoice) {
+                if (detailedInvoice.fileUrl == null ||
+                    detailedInvoice.fileUrl!.isEmpty) {
+                  return const Text("No document URL available.");
+                }
+                return DocumentViewerWidget(
+                  fileUrl: detailedInvoice.fileUrl!,
+                  filename: detailedInvoice.originalFilename,
+                );
+              },
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (err, stack) => const Text(
+                "Failed to load document.",
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
             const SizedBox(height: 40), // Bottom padding
           ],
         ),
@@ -140,31 +158,6 @@ class InvoiceDetailsScreen extends ConsumerWidget {
                   ),
                 ),
               ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDocumentPlaceholder() {
-    return Container(
-      height: 300,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
-      child: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.image_outlined, size: 48, color: Colors.grey),
-            SizedBox(height: 8),
-            Text(
-              "Document Viewer will be built here (SCRUM-104)",
-              style: TextStyle(color: Colors.grey),
             ),
           ],
         ),

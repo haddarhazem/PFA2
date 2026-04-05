@@ -1,0 +1,17 @@
+SAMPLE INVOICE FOR TESTING
+
+Vendor: Acme Corporation
+Invoice #: INV-001
+Invoice Date: 2024-01-15
+Due Date: 2024-02-15
+
+ITEMS:
+- Printer Paper (Box) x 50 @ $10.50 = $525.00
+- Toner Cartridge x 3 @ $85.00 = $255.00
+
+Subtotal: $780.00
+Tax: $0.00
+---
+TOTAL: $780.00
+
+Payment Terms: Net 30

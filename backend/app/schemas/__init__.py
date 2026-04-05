@@ -8,7 +8,14 @@ from app.schemas.user import (
     TokenPayload,
 )
 
+from app.schemas.invoice import (
+    LineItemUpdate,
+    InvoiceDataUpdate,
+    InvoiceDataResponse,
+)
+
 __all__ = [
+    # User schemas
     "UserCreate",
     "UserLogin",
     "UserUpdate",
@@ -16,4 +23,8 @@ __all__ = [
     "UserResponse",
     "TokenResponse",
     "TokenPayload",
+    # Invoice schemas
+    "LineItemUpdate",
+    "InvoiceDataUpdate",
+    "InvoiceDataResponse",
 ]

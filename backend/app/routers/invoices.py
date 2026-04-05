@@ -15,6 +15,7 @@ from app.services.firestore_service import FirestoreService
 from app.services.ocr_service import process_invoice_task
 from app.dependencies.auth import get_current_user
 from app.models.user import User
+from app.schemas.invoice import InvoiceDataUpdate, InvoiceDataResponse
 from app.utils.logger import logger
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
@@ -512,3 +513,122 @@ async def delete_invoice(
     # Step 5: Return success response
     logger.info(f"✅ Invoice {invoice_id} deleted successfully")
     return InvoiceDeleteResponse(message="Invoice deleted successfully")
+
+
+# ============================================
+# PATCH: Update Invoice Corrected Data
+# ============================================
+
+
+@router.patch(
+    "/{invoice_id}/data",
+    response_model=InvoiceDataResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {"description": "Invoice data updated successfully"},
+        400: {"description": "Invalid data format"},
+        401: {"description": "Invalid or expired token"},
+        404: {"description": "Invoice not found"},
+        422: {"description": "Validation error in request data"},
+        503: {"description": "Service temporarily unavailable"},
+    },
+)
+async def update_invoice_corrected_data(
+    invoice_id: str,
+    corrected_data: InvoiceDataUpdate,
+    current_user: User = Depends(get_current_user),
+    firestore_service: FirestoreService = Depends(get_firestore_service),
+):
+    """
+    Update user-corrected OCR data for an invoice
+
+    Per SCRUM-117: PATCH endpoint for user corrections
+    Allows users to correct OCR extraction mistakes (vendor, dates, amounts, line items)
+
+    Auth Required: Yes (Bearer token)
+    Database: Firestore
+    Task: SCRUM-117
+
+    Args:
+        invoice_id: UUID of the invoice to update
+        corrected_data: InvoiceDataUpdate schema with corrected fields
+        current_user: Authenticated user from token
+
+    Returns:
+        InvoiceDataResponse: Updated invoice with corrections applied
+    """
+
+    user_id = str(current_user.id)
+
+    try:
+        logger.info(
+            f"🔧 User {user_id} correcting OCR data for invoice {invoice_id}"
+        )
+
+        # Convert Pydantic model to dict, excluding None values
+        corrected_dict = corrected_data.model_dump(exclude_none=True)
+
+        if not corrected_dict:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No fields provided for update",
+            )
+
+        # Call Firestore service to update
+        updated_invoice = await run_in_threadpool(
+            firestore_service.update_invoice_data,
+            invoice_id,
+            user_id,
+            corrected_dict,
+        )
+
+        # Check if invoice exists and belongs to user
+        if updated_invoice is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Invoice not found or access denied",
+            )
+
+        logger.info(
+            f"✅ Invoice {invoice_id} corrected successfully by user {user_id}"
+        )
+
+        # Prepare response
+        response_data = {
+            "invoice_id": updated_invoice.get("invoice_id"),
+            "vendor": updated_invoice.get("corrected_ocr_data", {}).get("vendor"),
+            "invoice_date": updated_invoice.get("corrected_ocr_data", {}).get(
+                "invoice_date"
+            ),
+            "due_date": updated_invoice.get("corrected_ocr_data", {}).get("due_date"),
+            "total_amount": updated_invoice.get("corrected_ocr_data", {}).get(
+                "total_amount"
+            ),
+            "currency": updated_invoice.get("corrected_ocr_data", {}).get("currency"),
+            "line_items": updated_invoice.get("corrected_ocr_data", {}).get(
+                "line_items"
+            ),
+            "status": updated_invoice.get("status"),
+            "processed_at": updated_invoice.get("processed_at"),
+            "updated_at": updated_invoice.get("data_corrected_at"),
+        }
+
+        return InvoiceDataResponse(**response_data)
+
+    except HTTPException:
+        raise
+
+    except ValueError as e:
+        # Validation error from schema
+        logger.warning(f"⚠️  Validation error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(e),
+        )
+
+    except Exception as e:
+        logger.error(f"❌ Error updating invoice data: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Service temporarily unavailable",
+        )

@@ -405,7 +405,7 @@
                 {
                   "key": "file",
                   "type": "file",
-                  "value": null
+                  "src": "postman/test-invoice.txt"
                 }
               ]
             },

@@ -311,6 +311,70 @@ class FirestoreService:
             logger.error(f"🚨 ORPHANED FIRESTORE RECORD: {invoice_id}")
             raise Exception("Delete failed. Please try again.")
 
+    def update_invoice_data(
+        self, invoice_id: str, user_id: str, corrected_data: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        """
+        Update user-corrected OCR data for an invoice
+
+        Handles user corrections to extracted invoice data (vendor, dates, amounts, line items).
+        Per SCRUM-116: Firestore Service Update for user-corrected OCR data
+
+        Args:
+            invoice_id: Document ID of the invoice
+            user_id: UUID of user (for ownership verification and audit trail)
+            corrected_data: Dict with corrected fields from InvoiceDataUpdate schema
+                           (vendor, invoice_date, due_date, total_amount, currency, line_items)
+
+        Returns:
+            Dict or None: Updated invoice data if successful, None if not found/not owned
+
+        Raises:
+            Exception: If Firestore operation fails
+        """
+        try:
+            logger.info(f"✏️  Updating user-corrected data for invoice: {invoice_id}")
+
+            # Get existing document
+            doc_ref = self.db.collection(self.COLLECTION_NAME).document(invoice_id)
+            doc = doc_ref.get()
+
+            if not doc.exists:
+                logger.warning(f"⚠️  Invoice not found: {invoice_id}")
+                return None
+
+            invoice_data = doc.to_dict()
+
+            # Verify ownership (security check)
+            if invoice_data.get("user_id") != user_id:
+                logger.warning(f"🚫 Ownership check failed for {invoice_id}")
+                return None
+
+            # Prepare update payload with audit trail
+            update_payload = {
+                "corrected_ocr_data": corrected_data,  # Store corrected data
+                "data_corrected_by": user_id,  # User who made corrections
+                "data_corrected_at": datetime.now(timezone.utc).isoformat(),  # Timestamp
+                "status": "corrected",  # Mark as user-corrected
+            }
+
+            # Update document in Firestore
+            doc_ref.update(update_payload)
+
+            # Get updated document
+            updated_doc = doc_ref.get()
+            updated_data = updated_doc.to_dict()
+
+            logger.info(
+                f"✅ Invoice data corrected successfully: {invoice_id} | Fields updated: {list(corrected_data.keys())}"
+            )
+
+            return {"invoice_id": invoice_id, **updated_data}
+
+        except Exception as e:
+            logger.error(f"❌ Failed to update invoice data: {str(e)}")
+            raise Exception("Service temporarily unavailable")
+
     def get_storage_path(self, invoice_id: str) -> Optional[str]:
         """
         Get storage_path from invoice document

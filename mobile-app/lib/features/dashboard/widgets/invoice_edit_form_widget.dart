@@ -580,6 +580,24 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
+                            onChanged: (_) {
+                              final qty =
+                                  double.tryParse(controllers.quantity.text) ??
+                                  0.0;
+                              final price =
+                                  double.tryParse(controllers.unitPrice.text) ??
+                                  0.0;
+                              controllers.totalPrice.text = (qty * price)
+                                  .toStringAsFixed(2);
+                            },
+                            validator: (val) {
+                              if (val != null &&
+                                  val.isNotEmpty &&
+                                  double.tryParse(val) == null) {
+                                return 'Invalid';
+                              }
+                              return null;
+                            },
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -597,6 +615,24 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
+                            onChanged: (_) {
+                              final qty =
+                                  double.tryParse(controllers.quantity.text) ??
+                                  0.0;
+                              final price =
+                                  double.tryParse(controllers.unitPrice.text) ??
+                                  0.0;
+                              controllers.totalPrice.text = (qty * price)
+                                  .toStringAsFixed(2);
+                            },
+                            validator: (val) {
+                              if (val != null &&
+                                  val.isNotEmpty &&
+                                  double.tryParse(val) == null) {
+                                return 'Invalid';
+                              }
+                              return null;
+                            },
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -614,6 +650,14 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
+                            validator: (val) {
+                              if (val != null &&
+                                  val.isNotEmpty &&
+                                  double.tryParse(val) == null) {
+                                return 'Invalid';
+                              }
+                              return null;
+                            },
                           ),
                         ),
                       ],

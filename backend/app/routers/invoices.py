@@ -176,6 +176,7 @@ async def upload_invoice(
         except ValueError as e:
             # Validation error (413 or 415)
             error_msg = str(e)
+            logger.warning(f"📋 File validation failed: {error_msg}")
 
             if "too large" in error_msg:
                 raise HTTPException(
@@ -195,9 +196,11 @@ async def upload_invoice(
         except Exception as e:
             # Firebase Storage unavailable (503)
             logger.error(f"❌ Storage error: {str(e)}")
+            logger.error(f"Storage error type: {type(e).__name__}")
+            logger.error(f"Storage error details: {repr(e)}")
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="File storage is temporarily unavailable. Please try again later.",
+                detail=f"File storage failed: {str(e)[:200]}",
             )
 
         # ============================================
@@ -230,6 +233,8 @@ async def upload_invoice(
             # ============================================
 
             logger.error(f"❌ Firestore error: {str(firestore_error)}")
+            logger.error(f"Firestore error type: {type(firestore_error).__name__}")
+            logger.error(f"Firestore error details: {repr(firestore_error)}")
             logger.warning(f"🔄 Initiating rollback for invoice {invoice_id}")
 
             try:
@@ -242,10 +247,10 @@ async def upload_invoice(
                 logger.error(f"❌ Rollback failed: {str(delete_error)}")
                 logger.error(f"🚨 ORPHANED FILE: {storage_path}")
 
-            # Return 500 after rollback attempt
+            # Return 500 after rollback attempt with more details for debugging
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Upload failed. Please try again.",
+                detail=f"Upload failed: {str(firestore_error)[:200]}",
             )
 
         # ============================================

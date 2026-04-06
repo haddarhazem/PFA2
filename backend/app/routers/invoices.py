@@ -423,6 +423,50 @@ async def get_invoice(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found"
             )
 
+        # Merge corrected data into OCR result (if corrections exist)
+        if "corrected_ocr_data" in invoice and invoice["corrected_ocr_data"]:
+            corrected_data = invoice["corrected_ocr_data"]
+            logger.info(f"📋 Corrected OCR data found: {list(corrected_data.keys())}")
+            logger.info(f"📋 Corrected data content: {corrected_data}")
+            
+            if "ocr_result" in invoice and invoice["ocr_result"]:
+                logger.info(f"📋 Original OCR result keys: {list(invoice['ocr_result'].keys())}")
+                
+                # Normalize field names for merging
+                # Backend schema uses different names than OCR result
+                normalized_corrected = {}
+                for k, v in corrected_data.items():
+                    if k == "vendor":
+                        normalized_corrected["vendor_name"] = v
+                    elif k == "buyer":
+                        normalized_corrected["buyer_name"] = v
+                    else:
+                        # Keep other fields as-is
+                        normalized_corrected[k] = v
+                
+                logger.info(f"📋 Normalized corrected data: {normalized_corrected}")
+                
+                # Merge: corrected fields override original
+                invoice["ocr_result"] = {
+                    **invoice["ocr_result"],
+                    **normalized_corrected,
+                }
+                logger.info(f"✅ Merged corrected data into OCR result: {list(normalized_corrected.keys())}")
+                logger.info(f"📋 Merged OCR result: {invoice['ocr_result']}")
+            else:
+                # No original OCR, use corrected as OCR result (with normalization)
+                normalized_corrected = {}
+                for k, v in corrected_data.items():
+                    if k == "vendor":
+                        normalized_corrected["vendor_name"] = v
+                    elif k == "buyer":
+                        normalized_corrected["buyer_name"] = v
+                    else:
+                        normalized_corrected[k] = v
+                        
+                invoice["ocr_result"] = normalized_corrected
+                logger.info(f"✅ No original OCR, using corrected data: {list(normalized_corrected.keys())}")
+
         logger.info(f"✅ Invoice retrieved: {invoice_id}")
 
         return invoice

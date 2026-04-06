@@ -27,17 +27,19 @@ class InvoiceResponse {
 
   factory InvoiceResponse.fromJson(Map<String, dynamic> json) {
     return InvoiceResponse(
-      invoiceId: json['invoice_id'] as String,
-      originalFilename: json['original_filename'] as String,
+      invoiceId: (json['invoice_id'] as String?) ?? '',
+      originalFilename: (json['original_filename'] as String?) ?? '',
       fileUrl: json['file_url'] as String?,
       fileSizeBytes: json['file_size_bytes'] is String
           ? int.parse(json['file_size_bytes'] as String)
-          : json['file_size_bytes'] as int,
-      mimeType: json['mime_type'] as String,
-      status: json['status'] as String,
+          : (json['file_size_bytes'] as int?) ?? 0,
+      mimeType: (json['mime_type'] as String?) ?? 'application/octet-stream',
+      status: (json['status'] as String?) ?? 'pending',
       classification: json['classification'] as String?,
       ocrResult: json['ocr_result'] as Map<String, dynamic>?,
-      uploadedAt: DateTime.parse(json['uploaded_at'] as String),
+      uploadedAt: json['uploaded_at'] != null
+          ? DateTime.parse(json['uploaded_at'] as String)
+          : DateTime.now(),
       processedAt: json['processed_at'] != null
           ? DateTime.parse(json['processed_at'] as String)
           : null,

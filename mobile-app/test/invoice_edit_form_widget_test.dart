@@ -3,14 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:invoice_scanner/features/dashboard/widgets/invoice_edit_form_widget.dart';
 
 void main() {
-  group('InvoiceEditFormWidget - SCRUM-118b & SCRUM-118c', () {
+  group('InvoiceEditFormWidget - SCRUM-118b & SCRUM-118c & SCRUM-122', () {
     testWidgets('Renders form with all required fields and buttons', (
       WidgetTester tester,
     ) async {
       final ocrResult = {
         'vendor_name': 'Test Vendor',
+        'buyer_name': 'Test Buyer',
+        'matricule_fiscal': '1234567890',
         'invoice_date': '2024-01-15',
         'total_amount': '100.00',
+        'tva_amount': '20.00',
         'currency': 'USD',
       };
 
@@ -27,8 +30,8 @@ void main() {
         ),
       );
 
-      // Should have 4 TextFormFields (vendor, date, amount, currency)
-      expect(find.byType(TextFormField), findsNWidgets(4));
+      // Should have 6 TextFormFields (vendor, buyer, matricule, date, amount, tva)
+      expect(find.byType(TextFormField), findsNWidgets(6));
 
       // Should have Save and Cancel buttons
       expect(find.byType(ElevatedButton), findsOneWidget);
@@ -44,8 +47,11 @@ void main() {
     ) async {
       final ocrResult = {
         'vendor_name': 'Test Vendor',
+        'buyer_name': 'Test Buyer',
+        'matricule_fiscal': '1234567890',
         'invoice_date': '2024-01-15',
         'total_amount': '100.00',
+        'tva_amount': '20.00',
         'currency': 'USD',
       };
 
@@ -64,9 +70,11 @@ void main() {
 
       // Check for field labels
       expect(find.text('Vendor Name'), findsOneWidget);
+      expect(find.text('Buyer Name (Optional)'), findsOneWidget);
+      expect(find.text('Matricule Fiscal (Optional)'), findsOneWidget);
       expect(find.text('Invoice Date'), findsOneWidget);
       expect(find.text('Total Amount'), findsOneWidget);
-      expect(find.text('Currency'), findsOneWidget);
+      expect(find.text('TVA Amount (Optional)'), findsOneWidget);
     });
 
     testWidgets('Has appropriate hint text for form guidance', (
@@ -74,8 +82,11 @@ void main() {
     ) async {
       final ocrResult = {
         'vendor_name': 'Test Vendor',
+        'buyer_name': 'Test Buyer',
+        'matricule_fiscal': '1234567890',
         'invoice_date': '2024-01-15',
         'total_amount': '100.00',
+        'tva_amount': '20.00',
         'currency': 'USD',
       };
 
@@ -94,10 +105,10 @@ void main() {
 
       // Check for hint text showing format examples
       expect(find.text('e.g., Acme Corp'), findsOneWidget);
+      expect(find.text('e.g., Your Company'), findsOneWidget);
+      expect(find.text('e.g., 1234567890'), findsOneWidget);
       expect(find.text('YYYY-MM-DD'), findsOneWidget);
-      expect(find.text('e.g., 1234.56'), findsOneWidget);
-      // Note: "USD" appears twice (in field and label), so we check for widgets
-      expect(find.text('USD'), findsWidgets);
+      expect(find.text('e.g., 1234.56'), findsWidgets);
     });
 
     testWidgets('Cancel button calls onCancel callback when pressed', (
@@ -139,21 +150,21 @@ void main() {
       final testCases = [
         {
           'vendor_name': 'Acme Corporation',
+          'buyer_name': 'Buyer One',
+          'matricule_fiscal': '1111111111',
           'invoice_date': '2023-12-01',
           'total_amount': '500.00',
+          'tva_amount': '100.00',
           'currency': 'EUR',
         },
         {
           'vendor_name': 'Local Supplier Ltd',
+          'buyer_name': 'Buyer Two',
+          'matricule_fiscal': '2222222222',
           'invoice_date': '2024-02-28',
           'total_amount': '2500.99',
+          'tva_amount': '500.00',
           'currency': 'GBP',
-        },
-        {
-          'vendor_name': 'Global Services Inc',
-          'invoice_date': '2024-03-15',
-          'total_amount': '10000.00',
-          'currency': 'JPY',
         },
       ];
 
@@ -173,7 +184,7 @@ void main() {
 
         // All forms should render successfully
         expect(find.byType(Form), findsOneWidget);
-        expect(find.byType(TextFormField), findsNWidgets(4));
+        expect(find.byType(TextFormField), findsNWidgets(6));
         expect(find.byType(ElevatedButton), findsOneWidget);
         expect(find.byType(OutlinedButton), findsOneWidget);
       }
@@ -184,8 +195,11 @@ void main() {
     ) async {
       final ocrResult = {
         'vendor_name': 'Test Vendor',
+        'buyer_name': 'Test Buyer',
+        'matricule_fiscal': '1234567890',
         'invoice_date': '2024-01-15',
         'total_amount': '100.00',
+        'tva_amount': '20.00',
         'currency': 'USD',
       };
 
@@ -206,13 +220,15 @@ void main() {
       expect(find.byType(Form), findsOneWidget);
 
       // All fields should be rendered
-      expect(find.byType(TextFormField), findsNWidgets(4));
+      expect(find.byType(TextFormField), findsNWidgets(6));
 
       // Should have Icons for different fields
       expect(find.byIcon(Icons.business), findsOneWidget); // vendor
+      expect(find.byIcon(Icons.person), findsOneWidget); // buyer
+      expect(find.byIcon(Icons.badge), findsOneWidget); // matricule_fiscal
       expect(find.byIcon(Icons.calendar_today), findsOneWidget); // date
       expect(find.byIcon(Icons.attach_money), findsOneWidget); // amount
-      expect(find.byIcon(Icons.language), findsOneWidget); // currency
+      expect(find.byIcon(Icons.percent), findsOneWidget); // tva
     });
 
     testWidgets('Handles missing OCR fields gracefully', (
@@ -220,7 +236,7 @@ void main() {
     ) async {
       final ocrResult = {
         'vendor_name': 'Unknown Vendor',
-        // Missing invoice_date, total_amount, currency
+        // Missing optional fields: buyer_name, matricule_fiscal, tva_amount
       };
 
       await tester.pumpWidget(

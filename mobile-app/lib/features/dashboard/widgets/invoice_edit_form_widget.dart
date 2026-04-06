@@ -42,6 +42,11 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
   late TextEditingController _totalAmountController;
   late TextEditingController _tvaAmountController;
 
+  // ========================================
+  // SCRUM-132: Line Items controllers
+  // ========================================
+  final List<LineItemControllers> _lineItemControllers = [];
+
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
   String? _errorMessage;
@@ -81,6 +86,30 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
     _tvaAmountController = TextEditingController(
       text: (ocr['tva_amount'] ?? '').toString(),
     );
+
+    // ========================================
+    // SCRUM-132: Initialize line items
+    // ========================================
+    final items = ocr['line_items'] as List<dynamic>? ?? [];
+    for (var item in items) {
+      final map = item as Map<String, dynamic>;
+      _lineItemControllers.add(
+        LineItemControllers(
+          description: TextEditingController(
+            text: map['description']?.toString() ?? '',
+          ),
+          quantity: TextEditingController(
+            text: map['quantity']?.toString() ?? '0',
+          ),
+          unitPrice: TextEditingController(
+            text: map['unit_price']?.toString() ?? '0.00',
+          ),
+          totalPrice: TextEditingController(
+            text: map['total_price']?.toString() ?? '0.00',
+          ),
+        ),
+      );
+    }
   }
 
   /// Safely format a date string from OCR data
@@ -115,6 +144,9 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
     _dateController.dispose();
     _totalAmountController.dispose();
     _tvaAmountController.dispose();
+    for (var controllers in _lineItemControllers) {
+      controllers.dispose();
+    }
     super.dispose();
   }
 
@@ -247,6 +279,21 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
       if (tva.isNotEmpty) {
         correctedData['tva_amount'] = double.parse(tva);
       }
+
+      // ========================================
+      // SCRUM-132: Add line items to payload
+      // ========================================
+      final updatedLineItems = _lineItemControllers
+          .map(
+            (c) => {
+              'description': c.description.text.trim(),
+              'quantity': double.tryParse(c.quantity.text) ?? 0.0,
+              'unit_price': double.tryParse(c.unitPrice.text) ?? 0.0,
+              'total_price': double.tryParse(c.totalPrice.text) ?? 0.0,
+            },
+          )
+          .toList();
+      correctedData['line_items'] = updatedLineItems;
 
       // ========================================
       // SCRUM-122c: Call mutation via Riverpod provider
@@ -435,6 +482,147 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
           ),
           const SizedBox(height: 24),
 
+          // ========================================
+          // SCRUM-132 & SCRUM-133: Line Items Edit UI
+          // ========================================
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                "Line Items",
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    _lineItemControllers.add(
+                      LineItemControllers(
+                        description: TextEditingController(),
+                        quantity: TextEditingController(text: '1.0'),
+                        unitPrice: TextEditingController(text: '0.00'),
+                        totalPrice: TextEditingController(text: '0.00'),
+                      ),
+                    );
+                  });
+                },
+                icon: const Icon(Icons.add),
+                label: const Text("Add Item"),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          ..._lineItemControllers.asMap().entries.map((entry) {
+            final index = entry.key;
+            final controllers = entry.value;
+
+            return Card(
+              margin: const EdgeInsets.only(bottom: 16),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: BorderSide(color: Colors.grey.shade300),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: controllers.description,
+                            decoration: InputDecoration(
+                              labelText: 'Item ${index + 1} Description',
+                              border: const OutlineInputBorder(),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: AppColors.error,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              controllers.dispose();
+                              _lineItemControllers.removeAt(index);
+                            });
+                          },
+                          tooltip: 'Remove Item',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: controllers.quantity,
+                            decoration: const InputDecoration(
+                              labelText: 'Qty',
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                            ),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextFormField(
+                            controller: controllers.unitPrice,
+                            decoration: const InputDecoration(
+                              labelText: 'U. Price',
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                            ),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextFormField(
+                            controller: controllers.totalPrice,
+                            decoration: const InputDecoration(
+                              labelText: 'Total',
+                              border: OutlineInputBorder(),
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                            ),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 24),
+
           // Error message if any
           if (_errorMessage != null)
             Container(
@@ -512,5 +700,27 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
         ],
       ),
     );
+  }
+}
+
+/// Helper class to hold the controllers for a single dynamic line item.
+class LineItemControllers {
+  final TextEditingController description;
+  final TextEditingController quantity;
+  final TextEditingController unitPrice;
+  final TextEditingController totalPrice;
+
+  LineItemControllers({
+    required this.description,
+    required this.quantity,
+    required this.unitPrice,
+    required this.totalPrice,
+  });
+
+  void dispose() {
+    description.dispose();
+    quantity.dispose();
+    unitPrice.dispose();
+    totalPrice.dispose();
   }
 }

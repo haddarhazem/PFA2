@@ -5,6 +5,12 @@ class LineItemsTableWidget extends StatelessWidget {
 
   const LineItemsTableWidget({super.key, required this.items});
 
+  String _formatPrice(dynamic value) {
+    if (value == null) return '0.00 TND';
+    final parsed = double.tryParse(value.toString()) ?? 0.0;
+    return '${parsed.toStringAsFixed(2)} TND';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -50,8 +56,8 @@ class LineItemsTableWidget extends StatelessWidget {
               cells: [
                 DataCell(Text(map['description']?.toString() ?? '')),
                 DataCell(Text(map['quantity']?.toString() ?? '0')),
-                DataCell(Text(map['unit_price']?.toString() ?? '0.00')),
-                DataCell(Text(map['total_price']?.toString() ?? '0.00')),
+                DataCell(Text(_formatPrice(map['unit_price']))),
+                DataCell(Text(_formatPrice(map['total_price']))),
               ],
             );
           }).toList(),

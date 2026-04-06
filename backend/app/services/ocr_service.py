@@ -12,8 +12,6 @@ def extract_invoice_fields(markdown_text: str) -> dict:
     """
     def clean_amount(val_str: str) -> float:
         try:
-            # Remove spaces and replace comma with dot (e.g., "1 200,500" -> 1200.500)
-            clean_str = re.sub(r'\s+', '', val_str).replace(',', '.')
             # Extract the numeric part (handling spaces, commas, and dots) safely
             match = re.search(r'(\d[\d\s]*[.,]\d+|\d+)', str(val_str))
             if not match:
@@ -184,7 +182,8 @@ async def process_invoice_task(
             "tva_amount": extracted_data["tva_amount"],
             "invoice_date": extracted_data["invoice_date"],
             "currency": extracted_data["currency"],
-            "raw_text": markdown_content[:2000] # Storing a snippet to avoid giant payloads
+            "line_items": extracted_data.get("line_items", []),
+            "raw_text": markdown_content[:2000]  # Storing a snippet to avoid giant payloads
         }
         
         # STEP 5: Save results and update status to 'completed'

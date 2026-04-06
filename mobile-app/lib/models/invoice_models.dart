@@ -30,7 +30,9 @@ class InvoiceResponse {
       invoiceId: json['invoice_id'] as String,
       originalFilename: json['original_filename'] as String,
       fileUrl: json['file_url'] as String?,
-      fileSizeBytes: json['file_size_bytes'] as int,
+      fileSizeBytes: json['file_size_bytes'] is String
+          ? int.parse(json['file_size_bytes'] as String)
+          : json['file_size_bytes'] as int,
       mimeType: json['mime_type'] as String,
       status: json['status'] as String,
       classification: json['classification'] as String?,
@@ -75,14 +77,50 @@ class PaginatedInvoiceResponse {
 /// Model representing the response after successfully uploading an invoice
 class InvoiceUploadResponse {
   final String invoiceId;
+  final String originalFilename;
+  final int fileSizeBytes;
+  final String mimeType;
+  final String status;
+  final String uploadedAt;
   final String message;
 
-  InvoiceUploadResponse({required this.invoiceId, required this.message});
+  InvoiceUploadResponse({
+    required this.invoiceId,
+    required this.originalFilename,
+    required this.fileSizeBytes,
+    required this.mimeType,
+    required this.status,
+    required this.uploadedAt,
+    required this.message,
+  });
 
   factory InvoiceUploadResponse.fromJson(Map<String, dynamic> json) {
     return InvoiceUploadResponse(
       invoiceId: json['invoice_id'] as String,
+      originalFilename: json['original_filename'] as String,
+      fileSizeBytes: _parseFileSizeBytes(json['file_size_bytes']),
+      mimeType: json['mime_type'] as String,
+      status: json['status'] as String,
+      uploadedAt: json['uploaded_at'] as String,
       message: json['message'] as String,
     );
+  }
+
+  /// Helper to parse file_size_bytes which might be String or int from backend
+  static int _parseFileSizeBytes(dynamic value) {
+    if (value is int) {
+      return value;
+    } else if (value is String) {
+      return int.parse(value);
+    } else {
+      throw FormatException(
+        'file_size_bytes must be int or String, got ${value.runtimeType}',
+      );
+    }
+  }
+
+  @override
+  String toString() {
+    return 'InvoiceUploadResponse(id: $invoiceId, file: $originalFilename, size: $fileSizeBytes bytes, status: $status)';
   }
 }

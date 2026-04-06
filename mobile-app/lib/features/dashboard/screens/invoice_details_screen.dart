@@ -4,25 +4,49 @@ import 'package:invoice_scanner/models/invoice_models.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../controllers/invoice_detail_provider.dart';
 import '../widgets/ocr_data_widget.dart';
+import '../widgets/invoice_edit_form_widget.dart';
 import '../widgets/document_viewer_widget.dart';
 
-class InvoiceDetailsScreen extends ConsumerWidget {
+class InvoiceDetailsScreen extends ConsumerStatefulWidget {
   final InvoiceResponse invoice;
 
   const InvoiceDetailsScreen({super.key, required this.invoice});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<InvoiceDetailsScreen> createState() =>
+      _InvoiceDetailsScreenState();
+}
+
+class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
+  // ========================================
+  // SCRUM-118a: Toggle state for edit mode
+  // ========================================
+  late bool isEditMode = false;
+
+  void _toggleEditMode() {
+    setState(() {
+      isEditMode = !isEditMode;
+    });
+  }
+
+  void _cancelEdit() {
+    setState(() {
+      isEditMode = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final invoiceDetailAsync = ref.watch(
-      invoiceDetailProvider(invoice.invoiceId),
+      invoiceDetailProvider(widget.invoice.invoiceId),
     );
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          "Invoice Details",
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          isEditMode ? "Edit Invoice" : "Invoice Details",
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
         foregroundColor: AppColors.textPrimary,
@@ -31,6 +55,17 @@ class InvoiceDetailsScreen extends ConsumerWidget {
           preferredSize: const Size.fromHeight(1.0),
           child: Container(color: Colors.grey.shade200, height: 1.0),
         ),
+        // ========================================
+        // SCRUM-118a: Show edit button in read mode
+        // ========================================
+        actions: [
+          if (!isEditMode)
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: "Edit Invoice",
+              onPressed: _toggleEditMode,
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -50,13 +85,28 @@ class InvoiceDetailsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
 
-            // Render OCR Data dynamically using Riverpod
+            // ========================================
+            // SCRUM-118a: Show different widgets
+            // based on mode (read vs edit)
+            // ========================================
             invoiceDetailAsync.when(
               data: (detailedInvoice) {
                 if (detailedInvoice.ocrResult == null) {
                   return const Text("No OCR data available yet.");
                 }
-                return OcrDataWidget(ocrResult: detailedInvoice.ocrResult!);
+
+                // Read Mode: Show OCR data as text
+                if (!isEditMode) {
+                  return OcrDataWidget(ocrResult: detailedInvoice.ocrResult!);
+                }
+
+                // Edit Mode: Show editable form
+                return InvoiceEditFormWidget(
+                  ocrResult: detailedInvoice.ocrResult!,
+                  invoiceId: widget.invoice.invoiceId,
+                  onSaveSuccess: _cancelEdit,
+                  onCancel: _cancelEdit,
+                );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, stack) => Text(
@@ -102,7 +152,7 @@ class InvoiceDetailsScreen extends ConsumerWidget {
   }
 
   Widget _buildHeaderCard() {
-    final date = invoice.uploadedAt;
+    final date = widget.invoice.uploadedAt;
     final dateStr =
         '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
@@ -119,7 +169,7 @@ class InvoiceDetailsScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              invoice.originalFilename,
+              widget.invoice.originalFilename,
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -137,16 +187,16 @@ class InvoiceDetailsScreen extends ConsumerWidget {
                   ),
                   decoration: BoxDecoration(
                     color: _getStatusColor(
-                      invoice.status,
+                      widget.invoice.status,
                     ).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    invoice.status.toUpperCase(),
+                    widget.invoice.status.toUpperCase(),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
-                      color: _getStatusColor(invoice.status),
+                      color: _getStatusColor(widget.invoice.status),
                     ),
                   ),
                 ),
@@ -175,6 +225,8 @@ class InvoiceDetailsScreen extends ConsumerWidget {
         return Colors.orange;
       case 'processing':
         return Colors.blue;
+      case 'corrected':
+        return AppColors.success;
       default:
         return Colors.grey;
     }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
-import 'package:invoice_scanner/core/providers/app_providers.dart';
+import 'package:invoice_scanner/controllers/invoice_detail_provider.dart';
 
 /// ========================================
 /// SCRUM-118: EditableInvoiceFormWidget
@@ -36,9 +36,11 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
   // SCRUM-118b: TextEditingControllers for user input
   // ========================================
   late TextEditingController _vendorController;
+  late TextEditingController _buyerController;
+  late TextEditingController _matriculeFiscalController;
   late TextEditingController _dateController;
   late TextEditingController _totalAmountController;
-  late TextEditingController _currencyController;
+  late TextEditingController _tvaAmountController;
 
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
@@ -60,6 +62,14 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
       text: ocr['vendor_name'] as String? ?? '',
     );
 
+    _buyerController = TextEditingController(
+      text: ocr['buyer_name'] as String? ?? '',
+    );
+
+    _matriculeFiscalController = TextEditingController(
+      text: ocr['matricule_fiscal'] as String? ?? '',
+    );
+
     _dateController = TextEditingController(
       text: _formatDate(ocr['invoice_date']) ?? '',
     );
@@ -68,8 +78,8 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
       text: (ocr['total_amount'] ?? '').toString(),
     );
 
-    _currencyController = TextEditingController(
-      text: ocr['currency'] as String? ?? 'USD',
+    _tvaAmountController = TextEditingController(
+      text: (ocr['tva_amount'] ?? '').toString(),
     );
   }
 
@@ -100,9 +110,11 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
     // SCRUM-118b: Dispose text controllers
     // ========================================
     _vendorController.dispose();
+    _buyerController.dispose();
+    _matriculeFiscalController.dispose();
     _dateController.dispose();
     _totalAmountController.dispose();
-    _currencyController.dispose();
+    _tvaAmountController.dispose();
     super.dispose();
   }
 
@@ -122,6 +134,26 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
     return null;
   }
 
+  String? _validateBuyer(String? value) {
+    // Buyer is optional, but if provided, validate length
+    if (value != null && value.isNotEmpty) {
+      if (value.length > 255) {
+        return 'Buyer name must not exceed 255 characters';
+      }
+    }
+    return null;
+  }
+
+  String? _validateMatriculeFiscal(String? value) {
+    // Matricule Fiscal is optional, but if provided, validate length
+    if (value != null && value.isNotEmpty) {
+      if (value.length > 50) {
+        return 'Matricule Fiscal must not exceed 50 characters';
+      }
+    }
+    return null;
+  }
+
   String? _validateDate(String? value) {
     if (value == null || value.trim().isEmpty) {
       return 'Invoice date is required';
@@ -137,7 +169,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
         return 'Invoice date cannot be in the future';
       }
     } catch (e) {
-      return 'Invalid date';
+      return 'invalid date';
     }
     return null;
   }
@@ -160,15 +192,21 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
     return null;
   }
 
-  String? _validateCurrency(String? value) {
+  String? _validateOptionalAmount(String? value) {
+    // TVA amount is optional, but if provided, must be valid
     if (value == null || value.trim().isEmpty) {
-      return 'Currency is required';
+      return null; // Optional field
     }
-    if (value.length != 3) {
-      return 'Currency code must be 3 letters (e.g., USD, EUR)';
-    }
-    if (!RegExp(r'^[A-Z]{3}$').hasMatch(value.toUpperCase())) {
-      return 'Currency code must contain only letters';
+    try {
+      final amount = double.parse(value);
+      if (amount < 0) {
+        return 'Amount cannot be negative';
+      }
+      if (amount > 999999.99) {
+        return 'Amount seems unreasonably large';
+      }
+    } catch (e) {
+      return 'Please enter a valid amount (e.g., 123.45)';
     }
     return null;
   }
@@ -186,22 +224,42 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
 
     try {
       // ========================================
-      // SCRUM-118: Prepare corrected data payload
+      // SCRUM-122: Prepare corrected data payload
       // ========================================
       final correctedData = {
-        'vendor_name': _vendorController.text.trim(),
+        'vendor': _vendorController.text.trim(),
         'invoice_date': _dateController.text.trim(),
         'total_amount': double.parse(_totalAmountController.text),
-        'currency': _currencyController.text.trim().toUpperCase(),
       };
 
-      // ========================================
-      // SCRUM-118: Call PATCH endpoint via repository
-      // ========================================
-      final repository = ref.read(invoiceRepositoryProvider);
-      await repository.updateInvoiceData(widget.invoiceId, correctedData);
+      // Add optional fields if provided
+      final buyer = _buyerController.text.trim();
+      if (buyer.isNotEmpty) {
+        correctedData['buyer'] = buyer;
+      }
 
-      // Success: Return to read mode
+      final matricule = _matriculeFiscalController.text.trim();
+      if (matricule.isNotEmpty) {
+        correctedData['matricule_fiscal'] = matricule;
+      }
+
+      final tva = _tvaAmountController.text.trim();
+      if (tva.isNotEmpty) {
+        correctedData['tva_amount'] = double.parse(tva);
+      }
+
+      // ========================================
+      // SCRUM-122c: Call mutation via Riverpod provider
+      // ========================================
+      final notifier = ref.read(
+        updateInvoiceProvider(widget.invoiceId).notifier,
+      );
+      await notifier.updateInvoice(
+        invoiceId: widget.invoiceId,
+        correctedData: correctedData,
+      );
+
+      // Success: Return to read mode immediately (don't wait for setState)
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -213,6 +271,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
             duration: Duration(seconds: 2),
           ),
         );
+        // Close form immediately - don't wait for loading state
         widget.onSaveSuccess();
       }
     } catch (e) {
@@ -264,7 +323,6 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
                 vertical: 12,
               ),
             ),
-            enabled: !_isLoading,
           ),
           const SizedBox(height: 16),
 
@@ -285,7 +343,6 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
                 vertical: 12,
               ),
             ),
-            enabled: !_isLoading,
             keyboardType: TextInputType.datetime,
           ),
           const SizedBox(height: 16),
@@ -307,7 +364,6 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
                 vertical: 12,
               ),
             ),
-            enabled: !_isLoading,
             keyboardType: const TextInputType.numberWithOptions(
               decimal: true,
               signed: false,
@@ -315,15 +371,15 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
           ),
           const SizedBox(height: 16),
 
-          // Currency
+          // Buyer Name (optional)
           TextFormField(
-            controller: _currencyController,
-            validator: _validateCurrency,
+            controller: _buyerController,
+            validator: _validateBuyer,
             style: const TextStyle(color: AppColors.textPrimary),
             decoration: InputDecoration(
-              labelText: 'Currency',
-              hintText: 'USD',
-              prefixIcon: const Icon(Icons.language),
+              labelText: 'Buyer Name (Optional)',
+              hintText: 'e.g., Your Company',
+              prefixIcon: const Icon(Icons.person),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -332,9 +388,50 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
                 vertical: 12,
               ),
             ),
-            enabled: !_isLoading,
-            textInputAction: TextInputAction.done,
-            textCapitalization: TextCapitalization.characters,
+          ),
+          const SizedBox(height: 16),
+
+          // Matricule Fiscal (optional)
+          TextFormField(
+            controller: _matriculeFiscalController,
+            validator: _validateMatriculeFiscal,
+            style: const TextStyle(color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              labelText: 'Matricule Fiscal (Optional)',
+              hintText: 'e.g., 1234567890',
+              prefixIcon: const Icon(Icons.badge),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // TVA Amount (optional)
+          TextFormField(
+            controller: _tvaAmountController,
+            validator: _validateOptionalAmount,
+            style: const TextStyle(color: AppColors.textPrimary),
+            decoration: InputDecoration(
+              labelText: 'TVA Amount (Optional)',
+              hintText: 'e.g., 234.56',
+              prefixIcon: const Icon(Icons.percent),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+            ),
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+              signed: false,
+            ),
           ),
           const SizedBox(height: 24),
 

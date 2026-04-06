@@ -139,13 +139,56 @@ class InvoiceRepository {
     String invoiceId,
     Map<String, dynamic> correctedData,
   ) async {
+    debugPrint('📤 Updating invoice $invoiceId with data: $correctedData');
+
     final response = await _apiClient.patch(
       '/api/v1/invoices/$invoiceId/data',
       data: correctedData,
     );
 
+    debugPrint('📥 Update response status: ${response.statusCode}');
+    debugPrint('📥 Update response data: ${response.data}');
+    debugPrint('📥 Response data type: ${response.data.runtimeType}');
+
     if (response.statusCode == 200) {
-      return InvoiceResponse.fromJson(response.data);
+      try {
+        // Backend PATCH returns InvoiceDataResponse (different structure)
+        // We need to map it to InvoiceResponse
+        final data = response.data as Map<String, dynamic>;
+
+        debugPrint('✅ Mapping PATCH response to InvoiceResponse');
+
+        // Reconstruct a full InvoiceResponse from the data response
+        final mappedResponse = InvoiceResponse(
+          invoiceId: data['invoice_id'] as String? ?? '',
+          originalFilename:
+              data['original_filename'] as String? ?? 'Updated Invoice',
+          fileUrl: data['file_url'] as String?,
+          fileSizeBytes: data['file_size_bytes'] is String
+              ? int.parse(data['file_size_bytes'] as String)
+              : (data['file_size_bytes'] as int?) ?? 0,
+          mimeType: data['mime_type'] as String? ?? 'application/octet-stream',
+          status: data['status'] as String? ?? 'pending',
+          classification: data['classification'] as String?,
+          ocrResult: data['ocr_result'] as Map<String, dynamic>?,
+          uploadedAt: data['uploaded_at'] != null
+              ? DateTime.parse(data['uploaded_at'] as String)
+              : (data['created_at'] != null
+                    ? DateTime.parse(data['created_at'] as String)
+                    : DateTime.now()),
+          processedAt: data['processed_at'] != null
+              ? DateTime.parse(data['processed_at'] as String)
+              : (data['updated_at'] != null
+                    ? DateTime.parse(data['updated_at'] as String)
+                    : null),
+        );
+
+        return mappedResponse;
+      } catch (e, stackTrace) {
+        debugPrint('❌ Error parsing response: $e');
+        debugPrint('Stack trace: $stackTrace');
+        rethrow;
+      }
     } else if (response.statusCode == 401) {
       throw Exception('Unauthorized: Please log in again');
     } else if (response.statusCode == 404) {

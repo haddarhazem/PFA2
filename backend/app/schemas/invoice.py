@@ -139,6 +139,27 @@ class InvoiceDataUpdate(BaseModel):
         examples=["USD"],
     )
 
+    buyer: Optional[str] = Field(
+        None,
+        max_length=200,
+        description="Buyer/customer name",
+        examples=["Customer Company"],
+    )
+
+    matricule_fiscal: Optional[str] = Field(
+        None,
+        max_length=50,
+        description="Matricule Fiscal (Tax ID)",
+        examples=["1234567890"],
+    )
+
+    tva_amount: Optional[float] = Field(
+        None,
+        ge=0,
+        description="Tax (TVA) amount (must be >= 0)",
+        examples=[234.56],
+    )
+
     line_items: Optional[List[LineItemUpdate]] = Field(
         None,
         description="List of corrected line items",

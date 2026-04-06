@@ -14,6 +14,12 @@ def extract_invoice_fields(markdown_text: str) -> dict:
         try:
             # Remove spaces and replace comma with dot (e.g., "1 200,500" -> 1200.500)
             clean_str = re.sub(r'\s+', '', val_str).replace(',', '.')
+            # Extract the numeric part (handling spaces, commas, and dots) safely
+            match = re.search(r'(\d[\d\s]*[.,]\d+|\d+)', str(val_str))
+            if not match:
+                return 0.0
+            # Remove spaces and replace comma with dot
+            clean_str = re.sub(r'\s+', '', match.group(1)).replace(',', '.')
             return float(clean_str)
         except ValueError:
             return 0.0
@@ -54,6 +60,64 @@ def extract_invoice_fields(markdown_text: str) -> dict:
     if lines:
         vendor_name = lines[0][:50]  # Take first valid line, max 50 chars
 
+    # 7. Extract Line Items (Markdown Table Parsing)
+    line_items = []
+    
+    # Find all lines that look like markdown table rows
+    table_rows = [line.strip() for line in markdown_text.split("\n") if line.count('|') >= 2]
+    
+    headers = []
+    col_mapping = {}
+    
+    for line in table_rows:
+        clean_line = line.strip().strip('|')
+        cols = [c.strip() for c in clean_line.split('|')]
+        
+        # Skip separator lines (e.g., |---|---|)
+        if all(re.match(r'^[-: ]+$', c) for c in cols if c):
+            continue
+            
+        # Detect headers based on keywords
+        if not headers:
+            is_header = False
+            for i, col in enumerate(cols):
+                col_lower = col.lower()
+                if re.search(r'(?i)(d[ée]signation|description|article|produit|libell[ée])', col_lower):
+                    col_mapping[i] = 'description'
+                    is_header = True
+                elif re.search(r'(?i)(qt[ée]|quantit[ée]|qty|q\.?)', col_lower) and not re.search(r'(?i)(qualit[ée])', col_lower):
+                    col_mapping[i] = 'quantity'
+                    is_header = True
+                elif re.search(r'(?i)(p\.?u\.?|prix unitaire|unit|prix)', col_lower) and not re.search(r'(?i)(total)', col_lower):
+                    col_mapping[i] = 'unit_price'
+                    is_header = True
+                elif re.search(r'(?i)(total|montant|ht|ttc)', col_lower) and not re.search(r'(?i)(tva)', col_lower):
+                    col_mapping[i] = 'total_price'
+                    is_header = True
+            
+            if is_header:
+                headers = cols
+            continue
+            
+        # Process data rows
+        if headers and col_mapping:
+            item = {"description": "", "quantity": 1.0, "unit_price": 0.0, "total_price": 0.0}
+            valid_item = False
+            
+            for i, col in enumerate(cols):
+                if i in col_mapping:
+                    key = col_mapping[i]
+                    if key == 'description':
+                        item[key] = col
+                        if col: valid_item = True
+                    else:
+                        item[key] = clean_amount(col)
+                        
+            # Filter out sub-total rows mistakenly placed inside tables
+            is_total_row = re.search(r'(?i)(total|tva|net [àa] payer)', item['description'])
+            if valid_item and item['description'] and not is_total_row:
+                line_items.append(item)
+
     return {
         "vendor_name": vendor_name,
         "buyer_name": buyer_name,
@@ -62,6 +126,7 @@ def extract_invoice_fields(markdown_text: str) -> dict:
         "tva_amount": tva_amount,
         "invoice_date": invoice_date,
         "currency": "TND",
+        "line_items": line_items,
     }
 
 async def process_invoice_task(

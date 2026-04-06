@@ -281,9 +281,11 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
       }
 
       // ========================================
-      // SCRUM-132: Add line items to payload
+      // SCRUM-134: Format and validate line items payload
       // ========================================
       final updatedLineItems = _lineItemControllers
+          // Filter out empty rows (e.g., if user clicked "Add" but left it blank)
+          .where((c) => c.description.text.trim().isNotEmpty)
           .map(
             (c) => {
               'description': c.description.text.trim(),

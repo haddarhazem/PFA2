@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/core/providers/app_providers.dart';
 import 'package:invoice_scanner/models/invoice_models.dart';
@@ -8,15 +7,9 @@ class InvoiceListController extends AsyncNotifier<List<InvoiceResponse>> {
   int _currentPage = 1;
   bool _hasMore = true;
   static const int _limit = 20;
-  Timer? _pollingTimer;
 
   @override
   Future<List<InvoiceResponse>> build() async {
-    // Ensure the timer is cancelled if this provider is disposed
-    ref.onDispose(() {
-      _stopPolling();
-    });
-
     return _fetchInvoices(page: 1);
   }
 
@@ -27,49 +20,7 @@ class InvoiceListController extends AsyncNotifier<List<InvoiceResponse>> {
     _hasMore = response.page < response.pages;
     _currentPage = response.page;
 
-    _evaluatePolling(response.invoices);
-
     return response.invoices;
-  }
-
-  void _evaluatePolling(List<InvoiceResponse> invoices) {
-    // Check if ANY invoice is currently processing or pending
-    final needsPolling = invoices.any(
-      (inv) =>
-          inv.status.toLowerCase() == 'processing' ||
-          inv.status.toLowerCase() == 'pending',
-    );
-
-    if (needsPolling) {
-      _startPolling();
-    } else {
-      _stopPolling();
-    }
-  }
-
-  void _startPolling() {
-    // Cancel any existing timer to prevent overlapping timers
-    _pollingTimer?.cancel();
-
-    _pollingTimer = Timer(const Duration(seconds: 5), () async {
-      try {
-        // Fetch silently in the background
-        final repository = ref.read(invoiceRepositoryProvider);
-        final response = await repository.getInvoices(page: 1, limit: _limit);
-
-        // Update the state silently without triggering a loading spinner
-        state = AsyncValue.data(response.invoices);
-
-        _evaluatePolling(response.invoices);
-      } catch (e) {
-        _stopPolling();
-      }
-    });
-  }
-
-  void _stopPolling() {
-    _pollingTimer?.cancel();
-    _pollingTimer = null;
   }
 
   /// Load the next page of invoices (for infinite scrolling)

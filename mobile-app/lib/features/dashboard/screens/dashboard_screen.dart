@@ -90,7 +90,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       floatingActionButtonLocation:
           FloatingActionButtonLocation.endFloat, // Bottom Left
       floatingActionButton: FloatingActionButton(
-        onPressed: () => UploadOptionsSheet.show(context),
+        onPressed: () {
+          UploadOptionsSheet.show(context);
+          // Refresh the invoice list automatically after the upload sheet closes
+          ref.read(invoiceListControllerProvider.notifier).refresh();
+        },
         backgroundColor: AppColors.accent,
         shape: const CircleBorder(), // Ensures it is a perfect circle
         child: const Icon(Icons.add, color: Colors.white, size: 30),

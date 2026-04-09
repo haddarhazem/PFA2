@@ -96,15 +96,8 @@ class ApiClient {
   /// For now, returns localhost:8000 for development
   /// In production, this would read from a config file or environment variable
   String _getBaseUrl() {
-    // Development: Android emulator uses 10.0.2.2 to reach host machine
-    // On physical device or iOS, use 127.0.0.1
-    return 'http://10.0.2.2:8000';
-
-    // Production example:
-    // return const String.fromEnvironment(
-    //   'API_BASE_URL',
-    //   defaultValue: 'https://api.example.com',
-    // );
+    // Production: Secure cloud server deployment
+    return 'https://invoicesapp.software';
   }
 
   // ── HTTP METHODS ──

@@ -19,7 +19,7 @@ class InvoiceRepository {
     if (status != null) queryParams['status'] = status;
 
     final response = await _apiClient.get(
-      '/api/v1/invoices/',
+      '/api/v1/invoices',
       queryParameters: queryParams,
     );
 

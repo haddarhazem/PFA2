@@ -68,10 +68,14 @@ class _InvoiceAppState extends ConsumerState<InvoiceApp> {
     if (!_isInitialized) {
       authState.maybeWhen(
         data: (user) {
-          setState(() => _isInitialized = true);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _isInitialized = true);
+          });
         },
         error: (error, stackTrace) {
-          setState(() => _isInitialized = true);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _isInitialized = true);
+          });
         },
         orElse: () {},
       );

@@ -63,7 +63,10 @@ void main() {
     });
 
     test('ApiClient configures correct base URL', () {
-      expect(apiClient.dio.options.baseUrl, equals('http://10.0.2.2:8000'));
+      expect(
+        apiClient.dio.options.baseUrl,
+        equals('https://invoicesapp.software'),
+      );
     });
 
     test('ApiClient sets 30 second timeout for all operations', () {

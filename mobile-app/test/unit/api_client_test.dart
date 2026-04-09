@@ -33,8 +33,8 @@ void main() {
 
     test('ApiClient baseUrl is configured correctly', () {
       final client = ApiClient(tokenStorage);
-      // Verify base URL is set to 10.0.2.2:8000 (Android emulator)
-      expect(client.dio.options.baseUrl, 'http://10.0.2.2:8000');
+      // Verify base URL is set to production server
+      expect(client.dio.options.baseUrl, 'https://invoicesapp.software');
     });
 
     test('ApiClient has correct timeouts set', () {

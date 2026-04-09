@@ -192,6 +192,7 @@ class FirestoreService:
                         "classification": data.get("classification"),
                         "uploaded_at": data.get("uploaded_at"),
                         "processed_at": data.get("processed_at"),
+                        "ocr_result": data.get("ocr_result"),
                     }
                 )
 

@@ -24,13 +24,13 @@ def extract_invoice_fields(markdown_text: str) -> dict:
 
     # 1. Extract Total Amount (Total TTC, Net à payer)
     total_amount = 0.0
-    total_match = re.search(r"(?i)(?:total ttc|net [àa] payer|total [àa] payer|total|montant ttc|montant)[\s]*[:\-]?[\s]*(?:tnd|dt|d)?[\s]*([\d\s]+[.,]\d{2,3})", markdown_text)
+    total_match = re.search(r"(?i)(?:total ttc|net [àa] payer|total [àa] payer|total|montant ttc|montant)[\s]*(?:\(tnd\)|\(dt\)|tnd|dt)?[\s]*[:\-]?[\s]*(?:tnd|dt|d)?[\s]*([\d\s]+[.,]\d{2,3})", markdown_text)
     if total_match:
         total_amount = clean_amount(total_match.group(1))
 
     # 2. Extract TVA Amount (Taxe sur la Valeur Ajoutée)
     tva_amount = 0.0
-    tva_match = re.search(r"(?i)(?:total tva|montant tva|tva)[\s]*[:\-]?[\s]*(?:tnd|dt|d)?[\s]*([\d\s]+[.,]\d{2,3})", markdown_text)
+    tva_match = re.search(r"(?i)(?:total tva|montant tva|tva)[\s]*(?:0%|19%|13%|7%)?[\s]*(?:\(tnd\)|\(dt\)|tnd|dt)?[\s]*[:\-]?[\s]*(?:tnd|dt|d)?[\s]*([\d\s]+[.,]\d{2,3})", markdown_text)
     if tva_match:
         tva_amount = clean_amount(tva_match.group(1))
 
@@ -54,7 +54,7 @@ def extract_invoice_fields(markdown_text: str) -> dict:
 
     # 6. Extract Vendor Name (Heuristic: First non-empty line is often the vendor)
     vendor_name = "Unknown Vendor"
-    lines = [line.strip() for line in markdown_text.split("\n") if line.strip() and not line.startswith(('#', '|', '-'))]
+    lines = [line.strip() for line in markdown_text.split("\n") if line.strip() and not line.startswith(('#', '|', '-')) and "<!--" not in line]
     if lines:
         vendor_name = lines[0][:50]  # Take first valid line, max 50 chars
 

@@ -68,6 +68,7 @@ class InvoiceListItem(BaseModel):
     classification: Optional[str] = None
     uploaded_at: str
     processed_at: Optional[str] = None
+    ocr_result: Optional[dict] = None
 
 
 class InvoiceListResponse(BaseModel):

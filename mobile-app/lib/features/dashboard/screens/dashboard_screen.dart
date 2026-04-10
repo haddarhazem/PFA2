@@ -314,6 +314,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         statusColor = AppColors.success;
         statusIcon = const Icon(Icons.check_circle, color: AppColors.success);
         break;
+      case "verified":
+        statusColor = AppColors.success;
+        statusIcon = const Icon(Icons.verified, color: AppColors.success);
+        break;
       case "failed":
         statusColor = AppColors.error;
         statusIcon = const Icon(Icons.error_outline, color: AppColors.error);

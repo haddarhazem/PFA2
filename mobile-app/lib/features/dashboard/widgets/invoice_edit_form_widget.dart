@@ -325,7 +325,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              '✓ Invoice updated successfully',
+              '✓ Invoice verified & saved successfully',
               style: TextStyle(color: Colors.white),
             ),
             backgroundColor: AppColors.success,
@@ -724,10 +724,10 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
                           ),
                         ),
                       )
-                    : const Icon(Icons.save),
-                label: Text(_isLoading ? 'Saving...' : 'Save Changes'),
+                    : const Icon(Icons.verified),
+                label: Text(_isLoading ? 'Verifying...' : 'Verify & Save'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: AppColors.success,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,

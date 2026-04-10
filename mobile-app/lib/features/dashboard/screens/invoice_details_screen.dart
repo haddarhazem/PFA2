@@ -38,6 +38,58 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
   }
 
   // ========================================
+  // Verify Invoice Functionality
+  // ========================================
+  Future<void> _verifyInvoice() async {
+    final currentInvoice =
+        ref.read(invoiceDetailProvider(widget.invoice.invoiceId)).value ??
+        widget.invoice;
+
+    if (currentInvoice.ocrResult == null) return;
+
+    try {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => const Center(child: CircularProgressIndicator()),
+      );
+
+      // Send a minimal payload to trigger the backend verification status
+      final correctedData = <String, dynamic>{
+        'total_amount': currentInvoice.ocrResult!['total_amount'] ?? 0.0,
+      };
+
+      final notifier = ref.read(
+        updateInvoiceProvider(widget.invoice.invoiceId).notifier,
+      );
+      await notifier.updateInvoice(
+        invoiceId: widget.invoice.invoiceId,
+        correctedData: correctedData,
+      );
+
+      if (mounted) Navigator.pop(context); // Pop loading spinner
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Invoice verified successfully!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) Navigator.pop(context); // Pop loading spinner
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Verification failed: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
+
+  // ========================================
   // Delete Invoice Functionality
   // ========================================
   Future<void> _confirmDelete() async {
@@ -227,6 +279,28 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                 style: TextStyle(color: Colors.red),
               ),
             ),
+
+            // ========================================
+            // Verify Button (Bottom of screen)
+            // ========================================
+            if (!isEditMode &&
+                currentInvoice.status.toLowerCase() == 'completed') ...[
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _verifyInvoice,
+                  icon: const Icon(Icons.verified),
+                  label: const Text('Verify Invoice Data'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.success,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
+            ],
+
             const SizedBox(height: 40), // Bottom padding
           ],
         ),
@@ -309,6 +383,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
       case 'processing':
         return Colors.blue;
       case 'corrected':
+      case 'verified':
         return AppColors.success;
       default:
         return Colors.grey;

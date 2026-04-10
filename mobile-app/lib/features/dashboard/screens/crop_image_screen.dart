@@ -85,9 +85,15 @@ class _CropImageScreenState extends State<CropImageScreen> {
 
       // Save to temp file
       final tempDir = Directory.systemTemp;
-      final cropFile = File(
-        '${tempDir.path}/cropped_${DateTime.now().millisecondsSinceEpoch}.png',
+      final originalName = widget.imageFile.uri.pathSegments.last;
+
+      // Create a unique directory to safely use the exact original filename without conflicts
+      final uniqueDir = Directory(
+        '${tempDir.path}/crop_${DateTime.now().millisecondsSinceEpoch}',
       );
+      await uniqueDir.create();
+
+      final cropFile = File('${uniqueDir.path}/$originalName');
       await cropFile.writeAsBytes(croppedBytes);
 
       debugPrint('✅ Image cropped: ${cropFile.path}');

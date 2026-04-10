@@ -356,7 +356,7 @@ class FirestoreService:
                 "corrected_ocr_data": corrected_data,  # Store corrected data
                 "data_corrected_by": user_id,  # User who made corrections
                 "data_corrected_at": datetime.now(timezone.utc).isoformat(),  # Timestamp
-                "status": "corrected",  # Mark as user-corrected
+                "status": "verified",  # Mark as verified
             }
 
             # Update document in Firestore

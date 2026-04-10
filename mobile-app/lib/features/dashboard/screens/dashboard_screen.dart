@@ -8,6 +8,7 @@ import 'package:invoice_scanner/models/invoice_models.dart';
 import 'package:invoice_scanner/features/dashboard/screens/invoice_details_screen.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
 import 'package:invoice_scanner/models/auth_models.dart';
+import 'package:invoice_scanner/controllers/invoice_detail_provider.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -262,8 +263,30 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () {
-                  ref.read(authControllerProvider.notifier).logout();
+                onPressed: () async {
+                  final confirm = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Log Out'),
+                      content: const Text('Are you sure you want to log out?'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.error,
+                          ),
+                          child: const Text('Log Out'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirm == true) {
+                    ref.read(authControllerProvider.notifier).logout();
+                  }
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.error,
@@ -317,7 +340,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     // Parse amount from OCR if available
     final amountStr = invoice.ocrResult?['total_amount'] != null
-        ? '${invoice.ocrResult!['total_amount']} TND'
+        ? '${invoice.ocrResult!['total_amount']} ${invoice.ocrResult!['currency'] ?? 'TND'}'
         : '-';
 
     // Simple Date Formatting (YYYY-MM-DD)
@@ -335,6 +358,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       color: Colors.white,
       child: ListTile(
         onTap: () {
+          // Force Riverpod to discard any cached "processing" state for this invoice
+          ref.invalidate(invoiceDetailProvider(invoice.invoiceId));
+
           Navigator.push(
             context,
             MaterialPageRoute(

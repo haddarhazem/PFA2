@@ -6,6 +6,8 @@ import '../../../controllers/invoice_detail_provider.dart';
 import '../widgets/ocr_data_widget.dart';
 import '../widgets/invoice_edit_form_widget.dart';
 import '../widgets/document_viewer_widget.dart';
+import '../../../core/providers/app_providers.dart';
+import '../../../controllers/invoice_list_controller.dart';
 
 class InvoiceDetailsScreen extends ConsumerStatefulWidget {
   final InvoiceResponse invoice;
@@ -35,11 +37,79 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
     });
   }
 
+  // ========================================
+  // Delete Invoice Functionality
+  // ========================================
+  Future<void> _confirmDelete() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Invoice'),
+        content: const Text(
+          'Are you sure you want to delete this invoice? This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true && mounted) {
+      try {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => const Center(child: CircularProgressIndicator()),
+        );
+
+        final repo = ref.read(invoiceRepositoryProvider);
+        await repo.deleteInvoice(widget.invoice.invoiceId);
+
+        // Remove locally from dashboard list
+        ref
+            .read(invoiceListControllerProvider.notifier)
+            .removeInvoiceLocally(widget.invoice.invoiceId);
+
+        if (mounted) Navigator.pop(context); // Pop loading spinner
+        if (mounted) {
+          Navigator.pop(context); // Pop details screen
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Invoice deleted successfully'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) Navigator.pop(context); // Pop loading spinner
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Failed to delete: $e'),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final invoiceDetailAsync = ref.watch(
       invoiceDetailProvider(widget.invoice.invoiceId),
     );
+
+    // Use the freshly fetched detailed invoice if available, fallback to the initial widget.invoice
+    final currentInvoice = invoiceDetailAsync.value ?? widget.invoice;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -59,12 +129,25 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
         // SCRUM-118a: Show edit button in read mode
         // ========================================
         actions: [
-          if (!isEditMode)
+          if (!isEditMode) ...[
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: "Refresh Status",
+              onPressed: () => ref.invalidate(
+                invoiceDetailProvider(widget.invoice.invoiceId),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: AppColors.error),
+              tooltip: "Delete Invoice",
+              onPressed: _confirmDelete,
+            ),
             IconButton(
               icon: const Icon(Icons.edit),
               tooltip: "Edit Invoice",
               onPressed: _toggleEditMode,
             ),
+          ],
         ],
       ),
       body: SingleChildScrollView(
@@ -72,7 +155,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildHeaderCard(),
+            _buildHeaderCard(currentInvoice),
             const SizedBox(height: 24),
 
             const Text(
@@ -151,8 +234,8 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
     );
   }
 
-  Widget _buildHeaderCard() {
-    final date = widget.invoice.uploadedAt;
+  Widget _buildHeaderCard(InvoiceResponse currentInvoice) {
+    final date = currentInvoice.uploadedAt;
     final dateStr =
         '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
@@ -169,7 +252,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              widget.invoice.originalFilename,
+              currentInvoice.originalFilename,
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -187,16 +270,16 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: _getStatusColor(
-                      widget.invoice.status,
+                      currentInvoice.status,
                     ).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
-                    widget.invoice.status.toUpperCase(),
+                    currentInvoice.status.toUpperCase(),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
-                      color: _getStatusColor(widget.invoice.status),
+                      color: _getStatusColor(currentInvoice.status),
                     ),
                   ),
                 ),

@@ -4,7 +4,7 @@ Handles invoice upload, retrieval, and deletion
 """
 
 from typing import Optional, List
-from fastapi import APIRouter, UploadFile, File, HTTPException, status, Depends, Query, BackgroundTasks
+from fastapi import APIRouter, UploadFile, File, HTTPException, status, Depends, Query, BackgroundTasks, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from datetime import datetime, timezone
@@ -373,6 +373,97 @@ async def list_invoices(
     except Exception as e:
         # Firestore connection error (503)
         logger.error(f"❌ List invoices error: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Service temporarily unavailable",
+        )
+
+
+# ============================================
+# GET: Export Invoice as XML (TEIF 2026)
+# ============================================
+
+@router.get(
+    "/{invoice_id}/export/xml",
+    responses={
+        200: {
+            "description": "XML file downloaded",
+            "content": {"application/xml": {}}
+        },
+        401: {"description": "Invalid or expired token"},
+        404: {"description": "Invoice or OCR data not found"},
+        503: {"description": "Service temporarily unavailable"},
+    },
+)
+async def export_invoice_xml(
+    invoice_id: str,
+    current_user: User = Depends(get_current_user),
+    firestore_service: FirestoreService = Depends(get_firestore_service),
+):
+    """
+    Export invoice OCR data as a TEIF 2026 standard XML file.
+    """
+    try:
+        user_id = str(current_user.id)
+        logger.info(f"📤 Exporting XML for invoice {invoice_id} by user {user_id}")
+
+        # Fetch invoice
+        invoice = firestore_service.get_invoice(invoice_id=invoice_id, user_id=user_id)
+        if not invoice:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found"
+            )
+
+        # Merge corrected data into OCR result if it exists to ensure accurate exports
+        ocr_result = invoice.get("ocr_result") or {}
+        if "corrected_ocr_data" in invoice and invoice["corrected_ocr_data"]:
+            corrected_data = invoice["corrected_ocr_data"]
+            for k, v in corrected_data.items():
+                if k == "vendor":
+                    ocr_result["vendor_name"] = v
+                elif k == "buyer":
+                    ocr_result["buyer_name"] = v
+                else:
+                    ocr_result[k] = v
+
+        if not ocr_result:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="OCR data not found for this invoice"
+            )
+
+        # Construct XML String with safe fallbacks
+        xml_content = f"""<?xml version="1.0" encoding="UTF-8"?>
+<TunisianElectronicInvoice>
+    <DocumentMetaData>
+        <InvoiceID>{invoice_id}</InvoiceID>
+        <GenerationDate>{ocr_result.get('invoice_date', 'Unknown')}</GenerationDate>
+        <Standard>TEIF-2026-Ready</Standard>
+    </DocumentMetaData>
+    <Supplier>
+        <CompanyName>{ocr_result.get('vendor_name', 'Unknown')}</CompanyName>
+        <MatriculeFiscal>{ocr_result.get('matricule_fiscal', 'Unknown')}</MatriculeFiscal>
+    </Supplier>
+    <Customer>
+        <BuyerName>{ocr_result.get('buyer_name', 'Unknown')}</BuyerName>
+    </Customer>
+    <FinancialTotals>
+        <Currency>{ocr_result.get('currency', 'TND')}</Currency>
+        <TotalTVA>{ocr_result.get('tva_amount', 0.0)}</TotalTVA>
+        <TotalTTC>{ocr_result.get('total_amount', 0.0)}</TotalTTC>
+    </FinancialTotals>
+</TunisianElectronicInvoice>"""
+
+        # Return Response as a downloadable file
+        return Response(
+            content=xml_content,
+            media_type="application/xml",
+            headers={"Content-Disposition": f'attachment; filename="invoice_{invoice_id}.xml"'}
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"❌ XML export error: {str(e)}")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Service temporarily unavailable",

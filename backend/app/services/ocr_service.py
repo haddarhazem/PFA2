@@ -22,33 +22,33 @@ def extract_invoice_fields(markdown_text: str) -> dict:
         except ValueError:
             return 0.0
 
-    # 1. Extract Total Amount (Total TTC, Net à payer)
+    # 1. Extract Total Amount
     total_amount = 0.0
-    total_match = re.search(r"(?i)(?:total ttc|net [àa] payer|total [àa] payer|total|montant ttc|montant)[\s]*(?:\(tnd\)|\(dt\)|tnd|dt)?[\s]*[:\-]?[\s]*(?:tnd|dt|d)?[\s]*([\d\s]+[.,]\d{2,3})", markdown_text)
+    total_match = re.search(r"(?i)(?:total ttc|net [àa] payer|total [àa] payer|montant ttc|total)[\s\S]{0,15}?([\d\s]+[.,]\d{2,3})", markdown_text)
     if total_match:
         total_amount = clean_amount(total_match.group(1))
 
-    # 2. Extract TVA Amount (Taxe sur la Valeur Ajoutée)
+    # 2. Extract TVA Amount
     tva_amount = 0.0
-    tva_match = re.search(r"(?i)(?:total tva|montant tva|tva)[\s]*(?:0%|19%|13%|7%)?[\s]*(?:\(tnd\)|\(dt\)|tnd|dt)?[\s]*[:\-]?[\s]*(?:tnd|dt|d)?[\s]*([\d\s]+[.,]\d{2,3})", markdown_text)
+    tva_match = re.search(r"(?i)(?:tva)[\s\S]{0,10}?([\d\s]+[.,]\d{2,3})", markdown_text)
     if tva_match:
         tva_amount = clean_amount(tva_match.group(1))
 
     # 3. Extract Invoice Date
     invoice_date = "Unknown"
-    date_match = re.search(r"(?i)(?:date|le|date de facture|facture du)[\s]*[:\-]?[\s]*(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})", markdown_text)
+    date_match = re.search(r"(?i)(?:date|le|facture du)[\s]*[:\-]?[\s]*(\d{2,4}[-/.]\d{1,2}[-/.]\d{2,4})", markdown_text)
     if date_match:
         invoice_date = date_match.group(1)
 
-    # 4. Extract Matricule Fiscal (MF)
+    # 4. Extract Matricule Fiscal
     matricule_fiscal = "Unknown"
-    mf_match = re.search(r"(?i)(?:m\.f|mf|matricule fiscal|m\.f\.)[\s]*[:\-]?[\s]*([A-Z0-9/\\\-]+)", markdown_text)
+    mf_match = re.search(r"(?i)(?:m\.?f\.?|matricule fiscal|n[°o]?[\s]*de[\s]*tva|n[°o]?[\s]*tva)[\s]*[:\-]?[\s]*([A-Z0-9/\\\-]+)", markdown_text)
     if mf_match:
         matricule_fiscal = mf_match.group(1)
 
     # 5. Extract Client / Buyer Name
     buyer_name = "Unknown"
-    buyer_match = re.search(r"(?i)(?:client|doit [àa]|factur[ée] [àa]|[àa] l'attention de)[\s]*[:\-]?[\s]*([^\n]+)", markdown_text)
+    buyer_match = re.search(r"(?i)(?:client|doit [àa]|factur[ée] [àa]|destinataire)[\s]*[:\-]?[\s]*([^\n]+)", markdown_text)
     if buyer_match:
         buyer_name = buyer_match.group(1).strip()[:50]
 

@@ -44,13 +44,10 @@ class OcrDataWidget extends StatelessWidget {
           const Divider(height: 24),
           _buildDataRow(
             "Total Amount",
-            "${ocrResult['total_amount'] ?? '0.00'} ${ocrResult['currency'] ?? 'TND'}",
+            "${ocrResult['total_amount'] ?? '0.00'} TND",
           ),
           const Divider(height: 24),
-          _buildDataRow(
-            "TVA Amount",
-            "${ocrResult['tva_amount'] ?? '0.00'} ${ocrResult['currency'] ?? 'TND'}",
-          ),
+          _buildDataRow("TVA Amount", "${ocrResult['tva_amount'] ?? '0.00'} %"),
 
           // Conditionally render Line Items table if data exists
           if (lineItems.isNotEmpty) ...[

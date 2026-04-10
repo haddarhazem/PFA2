@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/controllers/invoice_detail_provider.dart';
@@ -155,7 +156,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
   // ========================================
   String? _validateVendor(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Vendor name is required';
+      return null; // Not mandatory
     }
     if (value.length < 2) {
       return 'Vendor name must be at least 2 characters';
@@ -188,7 +189,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
 
   String? _validateDate(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Invoice date is required';
+      return null; // Not mandatory
     }
     // Validate YYYY-MM-DD format
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
@@ -208,7 +209,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
 
   String? _validateAmount(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Total amount is required';
+      return null; // Not mandatory
     }
     try {
       final amount = double.parse(value);
@@ -258,11 +259,19 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
       // ========================================
       // SCRUM-122: Prepare corrected data payload
       // ========================================
-      final correctedData = {
-        'vendor': _vendorController.text.trim(),
-        'invoice_date': _dateController.text.trim(),
-        'total_amount': double.parse(_totalAmountController.text),
+      final correctedData = <String, dynamic>{
+        'total_amount': double.tryParse(_totalAmountController.text) ?? 0.0,
       };
+
+      final vendor = _vendorController.text.trim();
+      if (vendor.isNotEmpty) {
+        correctedData['vendor'] = vendor;
+      }
+
+      final invoiceDate = _dateController.text.trim();
+      if (invoiceDate.isNotEmpty) {
+        correctedData['invoice_date'] = invoiceDate;
+      }
 
       // Add optional fields if provided
       final buyer = _buyerController.text.trim();
@@ -286,14 +295,17 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
       final updatedLineItems = _lineItemControllers
           // Filter out empty rows (e.g., if user clicked "Add" but left it blank)
           .where((c) => c.description.text.trim().isNotEmpty)
-          .map(
-            (c) => {
+          .map((c) {
+            double qty = double.tryParse(c.quantity.text) ?? 1.0;
+            if (qty <= 0)
+              qty = 1.0; // Ensure quantity > 0 for backend validation
+            return {
               'description': c.description.text.trim(),
-              'quantity': double.tryParse(c.quantity.text) ?? 0.0,
+              'quantity': qty,
               'unit_price': double.tryParse(c.unitPrice.text) ?? 0.0,
               'total_price': double.tryParse(c.totalPrice.text) ?? 0.0,
-            },
-          )
+            };
+          })
           .toList();
       correctedData['line_items'] = updatedLineItems;
 
@@ -362,7 +374,6 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
             style: const TextStyle(color: AppColors.textPrimary),
             decoration: InputDecoration(
               labelText: 'Vendor Name',
-              hintText: 'e.g., Acme Corp',
               prefixIcon: const Icon(Icons.business),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -376,23 +387,9 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
           const SizedBox(height: 16),
 
           // Invoice Date
-          TextFormField(
+          SegmentedDateFormField(
             controller: _dateController,
             validator: _validateDate,
-            style: const TextStyle(color: AppColors.textPrimary),
-            decoration: InputDecoration(
-              labelText: 'Invoice Date',
-              hintText: 'YYYY-MM-DD',
-              prefixIcon: const Icon(Icons.calendar_today),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
-              ),
-            ),
-            keyboardType: TextInputType.datetime,
           ),
           const SizedBox(height: 16),
 
@@ -403,7 +400,6 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
             style: const TextStyle(color: AppColors.textPrimary),
             decoration: InputDecoration(
               labelText: 'Total Amount',
-              hintText: 'e.g., 1234.56',
               prefixIcon: const Icon(Icons.attach_money),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -426,8 +422,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
             validator: _validateBuyer,
             style: const TextStyle(color: AppColors.textPrimary),
             decoration: InputDecoration(
-              labelText: 'Buyer Name (Optional)',
-              hintText: 'e.g., Your Company',
+              labelText: 'Buyer Name',
               prefixIcon: const Icon(Icons.person),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -466,8 +461,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
             validator: _validateOptionalAmount,
             style: const TextStyle(color: AppColors.textPrimary),
             decoration: InputDecoration(
-              labelText: 'TVA Amount (Optional)',
-              hintText: 'e.g., 234.56',
+              labelText: 'TVA Amount',
               prefixIcon: const Icon(Icons.percent),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
@@ -768,5 +762,259 @@ class LineItemControllers {
     quantity.dispose();
     unitPrice.dispose();
     totalPrice.dispose();
+  }
+}
+
+/// ========================================
+/// CUSTOM SEGMENTED DATE FIELD
+/// ========================================
+class SegmentedDateFormField extends FormField<String> {
+  SegmentedDateFormField({
+    super.key,
+    required TextEditingController controller,
+    FormFieldValidator<String>? validator,
+  }) : super(
+         initialValue: controller.text,
+         validator: validator,
+         builder: (FormFieldState<String> state) {
+           return InputDecorator(
+             decoration: InputDecoration(
+               labelText: 'Invoice Date',
+               prefixIcon: const Icon(Icons.calendar_today),
+               errorText: state.errorText,
+               border: OutlineInputBorder(
+                 borderRadius: BorderRadius.circular(8),
+               ),
+               contentPadding: const EdgeInsets.symmetric(
+                 horizontal: 16,
+                 vertical: 12,
+               ),
+             ),
+             child: SegmentedDateInput(
+               controller: controller,
+               onChanged: (val) => state.didChange(val),
+             ),
+           );
+         },
+       );
+}
+
+class SegmentedDateInput extends StatefulWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  const SegmentedDateInput({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+  });
+
+  @override
+  State<SegmentedDateInput> createState() => _SegmentedDateInputState();
+}
+
+class _SegmentedDateInputState extends State<SegmentedDateInput> {
+  late TextEditingController _yearCtrl;
+  late TextEditingController _monthCtrl;
+  late TextEditingController _dayCtrl;
+
+  late FocusNode _yearFocus;
+  late FocusNode _monthFocus;
+  late FocusNode _dayFocus;
+
+  bool _yearError = false;
+  bool _monthError = false;
+  bool _dayError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final parts = widget.controller.text.split('-');
+    _yearCtrl = TextEditingController(text: parts.isNotEmpty ? parts[0] : '');
+    _monthCtrl = TextEditingController(text: parts.length > 1 ? parts[1] : '');
+    _dayCtrl = TextEditingController(text: parts.length > 2 ? parts[2] : '');
+
+    _yearFocus = FocusNode()..addListener(_handleYearFocus);
+    _monthFocus = FocusNode()..addListener(_handleMonthFocus);
+    _dayFocus = FocusNode()..addListener(_handleDayFocus);
+  }
+
+  @override
+  void dispose() {
+    _yearCtrl.dispose();
+    _monthCtrl.dispose();
+    _dayCtrl.dispose();
+    _yearFocus.dispose();
+    _monthFocus.dispose();
+    _dayFocus.dispose();
+    super.dispose();
+  }
+
+  void _handleYearFocus() {
+    if (_yearFocus.hasFocus && _yearCtrl.text.length == 4) {
+      // Select all text so the first keystroke overwrites it
+      _yearCtrl.selection = const TextSelection(baseOffset: 0, extentOffset: 4);
+    } else if (!_yearFocus.hasFocus) {
+      if (_yearCtrl.text.isNotEmpty && _yearCtrl.text.length == 2) {
+        _yearCtrl.text = '20${_yearCtrl.text}'; // Smart map 2-digit years
+      } else if (_yearCtrl.text.isNotEmpty && _yearCtrl.text.length < 4) {
+        _yearCtrl.text = _yearCtrl.text.padLeft(4, '0');
+      }
+
+      final y = int.tryParse(_yearCtrl.text);
+      setState(() {
+        _yearError = y != null && (y < 1900 || y > 2100);
+      });
+      _updateParent();
+    }
+  }
+
+  void _handleMonthFocus() {
+    if (_monthFocus.hasFocus && _monthCtrl.text.length == 2) {
+      _monthCtrl.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 2,
+      );
+    } else if (!_monthFocus.hasFocus) {
+      if (_monthCtrl.text.isNotEmpty && _monthCtrl.text.length == 1) {
+        _monthCtrl.text = _monthCtrl.text.padLeft(2, '0');
+      }
+      final m = int.tryParse(_monthCtrl.text);
+      setState(() {
+        _monthError = m != null && (m < 1 || m > 12);
+      });
+      _updateParent();
+    }
+  }
+
+  void _handleDayFocus() {
+    if (_dayFocus.hasFocus && _dayCtrl.text.length == 2) {
+      _dayCtrl.selection = const TextSelection(baseOffset: 0, extentOffset: 2);
+    } else if (!_dayFocus.hasFocus) {
+      if (_dayCtrl.text.isNotEmpty && _dayCtrl.text.length == 1) {
+        _dayCtrl.text = _dayCtrl.text.padLeft(2, '0');
+      }
+      final d = int.tryParse(_dayCtrl.text);
+      setState(() {
+        _dayError = d != null && (d < 1 || d > 31);
+      });
+      _updateParent();
+    }
+  }
+
+  void _updateParent() {
+    // Only update parent if at least one field has data
+    if (_yearCtrl.text.isEmpty &&
+        _monthCtrl.text.isEmpty &&
+        _dayCtrl.text.isEmpty) {
+      widget.controller.text = '';
+      widget.onChanged('');
+      return;
+    }
+
+    final y = _yearCtrl.text.padLeft(4, '0');
+    final m = _monthCtrl.text.padLeft(2, '0');
+    final d = _dayCtrl.text.padLeft(2, '0');
+
+    final dateStr = '$y-$m-$d';
+    widget.controller.text = dateStr;
+    widget.onChanged(dateStr);
+  }
+
+  Widget _buildSegment({
+    required TextEditingController ctrl,
+    required FocusNode focus,
+    required String hint,
+    required int maxLength,
+    required double width,
+    required bool hasError,
+    required ValueChanged<String> onChanged,
+  }) {
+    return SizedBox(
+      width: width,
+      child: TextField(
+        controller: ctrl,
+        focusNode: focus,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        maxLength: maxLength,
+        onChanged: onChanged,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: hasError ? AppColors.error : AppColors.textPrimary,
+          fontSize: 16,
+          letterSpacing: 2,
+        ),
+        decoration: InputDecoration(
+          hintText: hint,
+          counterText: '',
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 2),
+          hintStyle: TextStyle(color: Colors.grey.shade400, letterSpacing: 2),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildSegment(
+          ctrl: _yearCtrl,
+          focus: _yearFocus,
+          hint: 'YYYY',
+          maxLength: 4,
+          width: 56,
+          hasError: _yearError,
+          onChanged: (val) {
+            _updateParent();
+            if (val.length == 4) _monthFocus.requestFocus(); // Auto-advance
+          },
+        ),
+        const Text(
+          ' - ',
+          style: TextStyle(
+            color: Colors.grey,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        _buildSegment(
+          ctrl: _monthCtrl,
+          focus: _monthFocus,
+          hint: 'MM',
+          maxLength: 2,
+          width: 36,
+          hasError: _monthError,
+          onChanged: (val) {
+            _updateParent();
+            if (val.length == 2) _dayFocus.requestFocus(); // Auto-advance
+          },
+        ),
+        const Text(
+          ' - ',
+          style: TextStyle(
+            color: Colors.grey,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        _buildSegment(
+          ctrl: _dayCtrl,
+          focus: _dayFocus,
+          hint: 'DD',
+          maxLength: 2,
+          width: 36,
+          hasError: _dayError,
+          onChanged: (val) {
+            _updateParent();
+            if (val.length == 2) _dayFocus.unfocus(); // Complete
+          },
+        ),
+      ],
+    );
   }
 }

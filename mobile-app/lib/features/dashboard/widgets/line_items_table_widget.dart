@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
 
 class LineItemsTableWidget extends StatelessWidget {
   final List<dynamic> items;
@@ -28,24 +29,39 @@ class LineItemsTableWidget extends StatelessWidget {
             DataColumn(
               label: Text(
                 'Description',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
             DataColumn(
-              label: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold)),
+              label: Text(
+                'Qty',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               numeric: true,
             ),
             DataColumn(
               label: Text(
                 'U. Price',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
               ),
               numeric: true,
             ),
             DataColumn(
               label: Text(
                 'Total',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
               ),
               numeric: true,
             ),
@@ -54,10 +70,30 @@ class LineItemsTableWidget extends StatelessWidget {
             final map = item as Map<String, dynamic>;
             return DataRow(
               cells: [
-                DataCell(Text(map['description']?.toString() ?? '')),
-                DataCell(Text(map['quantity']?.toString() ?? '0')),
-                DataCell(Text(_formatPrice(map['unit_price']))),
-                DataCell(Text(_formatPrice(map['total_price']))),
+                DataCell(
+                  Text(
+                    map['description']?.toString() ?? '',
+                    style: const TextStyle(color: AppColors.textPrimary),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    map['quantity']?.toString() ?? '0',
+                    style: const TextStyle(color: AppColors.textPrimary),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    _formatPrice(map['unit_price']),
+                    style: const TextStyle(color: AppColors.textPrimary),
+                  ),
+                ),
+                DataCell(
+                  Text(
+                    _formatPrice(map['total_price']),
+                    style: const TextStyle(color: AppColors.textPrimary),
+                  ),
+                ),
               ],
             );
           }).toList(),

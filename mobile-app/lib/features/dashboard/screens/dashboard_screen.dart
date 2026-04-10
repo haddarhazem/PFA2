@@ -340,7 +340,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
     // Parse amount from OCR if available
     final amountStr = invoice.ocrResult?['total_amount'] != null
-        ? '${invoice.ocrResult!['total_amount']} ${invoice.ocrResult!['currency'] ?? 'TND'}'
+        ? '${invoice.ocrResult!['total_amount']} TND'
         : '-';
 
     // Simple Date Formatting (YYYY-MM-DD)

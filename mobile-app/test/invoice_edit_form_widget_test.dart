@@ -30,8 +30,9 @@ void main() {
         ),
       );
 
-      // Should have 6 TextFormFields (vendor, buyer, matricule, date, amount, tva)
-      expect(find.byType(TextFormField), findsNWidgets(6));
+      // Should have 5 TextFormFields and 1 SegmentedDateFormField
+      expect(find.byType(TextFormField), findsNWidgets(5));
+      expect(find.byType(SegmentedDateFormField), findsOneWidget);
 
       // Should have Save and Cancel buttons
       expect(find.byType(ElevatedButton), findsOneWidget);
@@ -70,11 +71,11 @@ void main() {
 
       // Check for field labels
       expect(find.text('Vendor Name'), findsOneWidget);
-      expect(find.text('Buyer Name (Optional)'), findsOneWidget);
+      expect(find.text('Buyer Name'), findsOneWidget);
       expect(find.text('Matricule Fiscal (Optional)'), findsOneWidget);
       expect(find.text('Invoice Date'), findsOneWidget);
       expect(find.text('Total Amount'), findsOneWidget);
-      expect(find.text('TVA Amount (Optional)'), findsOneWidget);
+      expect(find.text('TVA Amount'), findsOneWidget);
     });
 
     testWidgets('Has appropriate hint text for form guidance', (
@@ -104,11 +105,10 @@ void main() {
       );
 
       // Check for hint text showing format examples
-      expect(find.text('e.g., Acme Corp'), findsOneWidget);
-      expect(find.text('e.g., Your Company'), findsOneWidget);
       expect(find.text('e.g., 1234567890'), findsOneWidget);
-      expect(find.text('YYYY-MM-DD'), findsOneWidget);
-      expect(find.text('e.g., 1234.56'), findsWidgets);
+      expect(find.text('YYYY'), findsOneWidget);
+      expect(find.text('MM'), findsOneWidget);
+      expect(find.text('DD'), findsOneWidget);
     });
 
     testWidgets('Cancel button calls onCancel callback when pressed', (
@@ -184,7 +184,8 @@ void main() {
 
         // All forms should render successfully
         expect(find.byType(Form), findsOneWidget);
-        expect(find.byType(TextFormField), findsNWidgets(6));
+        expect(find.byType(TextFormField), findsNWidgets(5));
+        expect(find.byType(SegmentedDateFormField), findsOneWidget);
         expect(find.byType(ElevatedButton), findsOneWidget);
         expect(find.byType(OutlinedButton), findsOneWidget);
       }
@@ -220,7 +221,8 @@ void main() {
       expect(find.byType(Form), findsOneWidget);
 
       // All fields should be rendered
-      expect(find.byType(TextFormField), findsNWidgets(6));
+      expect(find.byType(TextFormField), findsNWidgets(5));
+      expect(find.byType(SegmentedDateFormField), findsOneWidget);
 
       // Should have Icons for different fields
       expect(find.byIcon(Icons.business), findsOneWidget); // vendor

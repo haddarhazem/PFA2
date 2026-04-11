@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/models/invoice_models.dart';
@@ -8,6 +9,11 @@ import '../widgets/invoice_edit_form_widget.dart';
 import '../widgets/document_viewer_widget.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../controllers/invoice_list_controller.dart';
+import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../core/network/api_client.dart';
+import '../../../services/token_storage_service.dart';
 
 class InvoiceDetailsScreen extends ConsumerStatefulWidget {
   final InvoiceResponse invoice;
@@ -24,6 +30,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
   // SCRUM-118a: Toggle state for edit mode
   // ========================================
   late bool isEditMode = false;
+  bool _isExporting = false;
 
   void _toggleEditMode() {
     setState(() {
@@ -86,6 +93,63 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
           ),
         );
       }
+    }
+  }
+
+  // ========================================
+  // Export XML Functionality
+  // ========================================
+  Future<void> _exportToXML() async {
+    setState(() => _isExporting = true);
+    try {
+      // Use the central API client to inherit auth tokens
+      final client = ApiClient(TokenStorageService());
+
+      // Fetch XML as raw text
+      final response = await client.get(
+        '/api/v1/invoices/${widget.invoice.invoiceId}/export/xml',
+        options: Options(responseType: ResponseType.plain),
+      );
+
+      if (response.statusCode == 200) {
+        final xmlString = response.data.toString();
+
+        // Save to temporary directory
+        final tempDir = await getTemporaryDirectory();
+        final file = File(
+          '${tempDir.path}/invoice_${widget.invoice.invoiceId}.xml',
+        );
+        await file.writeAsString(xmlString);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('XML generated! Opening share sheet...'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        }
+
+        // Trigger native share sheet
+        await Share.shareXFiles([
+          XFile(file.path),
+        ], text: 'TEIF 2026 XML Export');
+      } else {
+        throw Exception(
+          'Failed to download XML. Status: ${response.statusCode}',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Export failed: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
     }
   }
 
@@ -296,6 +360,44 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                     backgroundColor: AppColors.success,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
+            ],
+
+            // ========================================
+            // Export XML Button (Visible only if verified/corrected)
+            // ========================================
+            if (!isEditMode &&
+                (currentInvoice.status.toLowerCase() == 'verified' ||
+                    currentInvoice.status.toLowerCase() == 'corrected')) ...[
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _isExporting ? null : _exportToXML,
+                  icon: _isExporting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              AppColors.primary,
+                            ),
+                          ),
+                        )
+                      : const Icon(Icons.description),
+                  label: Text(
+                    _isExporting
+                        ? 'Exporting...'
+                        : 'Export to XML (TEIF 2026 Ready)',
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary, width: 2),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.05),
                   ),
                 ),
               ),

@@ -76,6 +76,8 @@ jobs:
           ACCESS_TOKEN_EXPIRE_MINUTES: 15
           REFRESH_TOKEN_EXPIRE_DAYS: 7
           FIREBASE_CREDENTIALS_PATH: /tmp/firebase_credentials.json
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          LLM_MODEL: llama3-8b-8192
         run: pytest -v
 
       - name: Build Docker image

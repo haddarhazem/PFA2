@@ -363,9 +363,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     if (!context.mounted) return;
 
                                     // Refresh user data to show updated avatar
-                                    await ref.refresh(
-                                      authControllerProvider.future,
-                                    );
+                                    // ignore: unused_result
+                                    ref.refresh(authControllerProvider.future);
 
                                     setState(() {
                                       _isEditingInfo = false;
@@ -785,6 +784,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if (!context.mounted) return;
 
       // Show loading indicator
+      // ignore: use_build_context_synchronously
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Compressing image...'),
@@ -820,6 +820,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         _selectedImageFile = previewFile;
       });
 
+      // ignore: use_build_context_synchronously
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -830,6 +831,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
     } catch (e) {
       if (!context.mounted) return;
+      // ignore: use_build_context_synchronously
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
       );

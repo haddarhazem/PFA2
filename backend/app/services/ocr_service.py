@@ -5,6 +5,23 @@ from typing import Any
 from app.utils.logger import logger
 from fastapi.concurrency import run_in_threadpool
 
+def minify_docling_output(text: str) -> str:
+    """
+    Pre-process Docling markdown to reduce LLM token usage.
+    Removes image links, standard URLs, and empty markdown table separators.
+    """
+    if not text:
+        return ""
+    # Remove image markdown ![alt](url)
+    text = re.sub(r'!\[.*?\]\(.*?\)', '', text)
+    # Remove standard links but keep the text [text](url) -> text
+    text = re.sub(r'\[([^\]]+)\]\(.*?\)', r'\1', text)
+    # Remove markdown table separator rows (e.g., |---|---| )
+    text = re.sub(r'\|[-: |]+\|', '', text)
+    # Collapse consecutive newlines to a maximum of two
+    text = re.sub(r'\n{3,}', '\n\n', text)
+    return text.strip()
+
 def extract_invoice_fields(markdown_text: str) -> dict:
     """
     Attempt to extract structured data from the raw OCR text using heuristics
@@ -183,9 +200,14 @@ async def process_invoice_task(
             os.remove(temp_file_path)
             logger.info("🗑️ Cleaned up temporary file: %s", temp_file_path)
         
+        # Pre-process the markdown to reduce LLM tokens
+        minified_content = minify_docling_output(markdown_content)
+        estimated_tokens = len(minified_content) // 4
+        logger.info("📏 Estimated LLM tokens for invoice %s: ~%d", invoice_id, estimated_tokens)
+        
         # STEP 4: Structure the OCR Result
         logger.info("📊 Structuring extracted data...")
-        extracted_data = extract_invoice_fields(markdown_content)
+        extracted_data = extract_invoice_fields(minified_content)
         
         ocr_result = {
             "vendor_name": extracted_data["vendor_name"],
@@ -196,7 +218,7 @@ async def process_invoice_task(
             "invoice_date": extracted_data["invoice_date"],
             "currency": extracted_data["currency"],
             "line_items": extracted_data.get("line_items", []),
-            "raw_text": markdown_content[:2000]  # Storing a snippet to avoid giant payloads
+            "raw_text": minified_content[:2000]  # Storing a snippet to avoid giant payloads
         }
         
         # STEP 5: Save results and update status to 'completed'

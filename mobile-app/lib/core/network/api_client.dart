@@ -93,11 +93,20 @@ class ApiClient {
   }
 
   /// Determine the base URL based on the environment
-  /// For now, returns localhost:8000 for development
-  /// In production, this would read from a config file or environment variable
+  /// EASY TO SWITCH: Just change the return value below
+  /// - For LOCAL testing (Android Emulator): return 'http://10.0.2.2:8000';
+  /// - For PRODUCTION: return 'https://invoicesapp.software';
   String _getBaseUrl() {
-    // Production: Secure cloud server deployment
+    // ========== SWITCH HERE ==========
+    // Change this to test locally vs production
+
+    // FOR PRODUCTION - connects to live server
     return 'https://invoicesapp.software';
+
+    // FOR LOCAL TESTING - Android emulator uses 10.0.2.2 to reach host machine
+    // return 'http://10.0.2.2:8000';
+
+    // ================================
   }
 
   // ── HTTP METHODS ──
@@ -168,7 +177,7 @@ class ApiClient {
   }
 
   /// DELETE request
-  /// Used to remove data (delete invoice, etc.)
+  /// Used to remove data (delete invoice, delete account, etc.)
   ///
   /// Example:
   /// ```dart
@@ -176,10 +185,16 @@ class ApiClient {
   /// ```
   Future<Response> delete(
     String path, {
+    dynamic data,
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    return dio.delete(path, queryParameters: queryParameters, options: options);
+    return dio.delete(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+    );
   }
 
   /// PATCH request

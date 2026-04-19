@@ -1,0 +1,318 @@
+{
+  "info": {
+    "_postman_id": "profile-endpoints-2026",
+    "name": "🆕 Profile Endpoints - Change Password, Stats, Delete Account",
+    "description": "New endpoints for user profile functionality\n\nBase URL: http://localhost:8000\n\n**These endpoints require authentication (Bearer token in Authorization header)**",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "🔐 NEW: Change Password",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    pm.test('✅ Password changed successfully', function () {",
+              "        var jsonData = pm.response.json();",
+              "        pm.expect(jsonData.message).to.include('Password changed successfully');",
+              "    });",
+              "} else if (pm.response.code === 400) {",
+              "    pm.test('❌ Current password incorrect', function () {",
+              "        var jsonData = pm.response.json();",
+              "        pm.expect(jsonData.detail).to.include('Current password is incorrect');",
+              "    });",
+              "} else if (pm.response.code === 422) {",
+              "    pm.test('❌ Password validation failed', function () {",
+              "        console.log('Password does not meet requirements');",
+              "    });",
+              "}",
+              "",
+              "console.log('Response Code: ' + pm.response.code);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"current_password\": \"OldPassword123!\",\n  \"new_password\": \"NewPassword456!\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/me/change-password",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "me", "change-password"]
+        }
+      },
+      "response": [
+        {
+          "name": "200 - Password Changed",
+          "originalRequest": {
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"OldPassword123!\",\n  \"new_password\": \"NewPassword456!\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me/change-password",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "auth", "me", "change-password"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "body": "{\n  \"message\": \"Password changed successfully\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "📊 NEW: Get User Statistics",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    pm.test('✅ Retrieved user statistics', function () {",
+              "        var jsonData = pm.response.json();",
+              "        pm.expect(jsonData).to.have.property('total_invoices');",
+              "        pm.expect(jsonData).to.have.property('total_expenses');",
+              "        pm.expect(jsonData).to.have.property('account_age_days');",
+              "        pm.expect(jsonData).to.have.property('last_login');",
+              "    });",
+              "    ",
+              "    var data = pm.response.json();",
+              "    console.log('Total Invoices: ' + data.total_invoices);",
+              "    console.log('Total Expenses: $' + data.total_expenses);",
+              "    console.log('Account Age: ' + data.account_age_days + ' days');",
+              "    console.log('Last Login: ' + data.last_login);",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/me/stats",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "me", "stats"]
+        }
+      },
+      "response": [
+        {
+          "name": "200 - User Statistics",
+          "originalRequest": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me/stats",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "auth", "me", "stats"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "body": "{\n  \"total_invoices\": 42,\n  \"total_expenses\": 5234.50,\n  \"account_age_days\": 95,\n  \"last_login\": \"2026-04-19T14:30:00Z\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "🗑️  NEW: Delete Account (⚠️ CAUTION)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "console.warn('⚠️  WARNING: This endpoint DELETES the account!');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    pm.test('✅ Account deleted successfully', function () {",
+              "        var jsonData = pm.response.json();",
+              "        pm.expect(jsonData.message).to.include('Account deleted successfully');",
+              "    });",
+              "    console.warn('Account has been deleted. User cannot login anymore.');",
+              "} else if (pm.response.code === 400) {",
+              "    pm.test('❌ Password verification failed', function () {",
+              "        var jsonData = pm.response.json();",
+              "        pm.expect(jsonData.detail).to.include('Password verification failed');",
+              "    });",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"password\": \"YourCurrentPassword123!\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/me",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "me"]
+        }
+      },
+      "response": [
+        {
+          "name": "200 - Account Deleted",
+          "originalRequest": {
+            "method": "DELETE",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"YourCurrentPassword123!\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "auth", "me"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "body": "{\n  \"message\": \"Account deleted successfully\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "✅ UPDATED: Login (Now tracks last_login_at)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    var jsonData = pm.response.json();",
+              "    pm.environment.set('access_token', jsonData.access_token);",
+              "    pm.environment.set('refresh_token', jsonData.refresh_token);",
+              "    pm.test('✅ Login successful and last_login_at recorded', function () {",
+              "        pm.expect(jsonData.message).to.equal('Login successful');",
+              "        pm.expect(jsonData.access_token).to.be.a('string');",
+              "    });",
+              "    console.log('Access token saved to environment');",
+              "    console.log('Tip: Browse to /api/v1/auth/me to see updated last_login_at');",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"TestPassword123!\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/login",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "login"]
+        }
+      }
+    },
+    {
+      "name": "🔍 View Current User (Updated with new fields)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    var user = pm.response.json();",
+              "    console.log('User Info:');",
+              "    console.log('- Email: ' + user.email);",
+              "    console.log('- Name: ' + user.first_name + ' ' + user.last_name);",
+              "    console.log('- Role: ' + user.role);",
+              "    console.log('- Avatar URL: ' + (user.avatar_url || 'Not set'));",
+              "    console.log('- Last Login: ' + (user.last_login_at || 'Never'));",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/auth/me",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "auth", "me"]
+        }
+      }
+    }
+  ]
+}

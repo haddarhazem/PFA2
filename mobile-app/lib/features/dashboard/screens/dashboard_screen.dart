@@ -6,6 +6,7 @@ import '../widgets/upload_options_sheet.dart';
 import 'package:invoice_scanner/controllers/invoice_list_controller.dart';
 import 'package:invoice_scanner/models/invoice_models.dart';
 import 'package:invoice_scanner/features/dashboard/screens/invoice_details_screen.dart';
+import 'package:invoice_scanner/features/dashboard/screens/profile_screen.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
 import 'package:invoice_scanner/models/auth_models.dart';
 import 'package:invoice_scanner/controllers/invoice_detail_provider.dart';
@@ -243,66 +244,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Widget _buildProfileView() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.account_circle,
-              size: 100,
-              color: AppColors.primary,
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              "My Profile",
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 48),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () async {
-                  final confirm = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Log Out'),
-                      content: const Text('Are you sure you want to log out?'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text('Cancel'),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.error,
-                          ),
-                          child: const Text('Log Out'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (confirm == true) {
-                    ref.read(authControllerProvider.notifier).logout();
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.error,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                icon: const Icon(Icons.logout, color: Colors.white),
-                label: const Text(
-                  "Log Out",
-                  style: TextStyle(color: Colors.white, fontSize: 16),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return const ProfileScreen();
   }
 
   Widget _buildInvoiceTile(InvoiceResponse invoice) {

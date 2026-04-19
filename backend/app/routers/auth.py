@@ -17,6 +17,9 @@ from app.schemas.user import (
     LogoutResponse,
     UserResponse,
     UserUpdate,
+    ChangePasswordRequest,
+    UserStats,
+    DeleteAccountRequest,
 )
 from app.services.user_service import (
     get_user_by_email,
@@ -118,6 +121,12 @@ async def login(
             user_id=str(user.id),
             role=user.role,
         )
+
+        # Update last login timestamp
+        from datetime import datetime, timezone
+        user.last_login_at = datetime.now(timezone.utc)
+        db.add(user)
+        await db.commit()
 
         logger.info("🔑 Tokens issued for user: %s", user.email)
 
@@ -284,11 +293,43 @@ async def update_profile(
     db: AsyncSession = Depends(get_db),
 ):
     """Update current user profile information (Task: SCRUM-47)."""
+    import base64
+    import os
+    from datetime import datetime
 
     if update_data.first_name is not None:
         current_user.first_name = update_data.first_name
     if update_data.last_name is not None:
         current_user.last_name = update_data.last_name
+    
+    # Handle avatar upload if provided
+    if update_data.avatar_base64 is not None:
+        try:
+            # Decode base64 image
+            image_data = base64.b64decode(update_data.avatar_base64)
+            
+            # Create avatars directory if it doesn't exist
+            avatars_dir = os.path.join(os.path.dirname(__file__), "../../static/avatars")
+            os.makedirs(avatars_dir, exist_ok=True)
+            
+            # Generate unique filename
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            filename = f"avatar_{current_user.id}_{timestamp}.jpg"
+            filepath = os.path.join(avatars_dir, filename)
+            
+            # Save image file
+            with open(filepath, "wb") as f:
+                f.write(image_data)
+            
+            # Update user avatar_url to reference the file
+            current_user.avatar_url = f"/static/avatars/{filename}"
+            logger.info("📷 Avatar updated for user: %s", current_user.email)
+        except Exception as e:
+            logger.error("❌ Failed to process avatar: %s", str(e))
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid avatar image format.",
+            )
 
     try:
         db.add(current_user)
@@ -302,4 +343,177 @@ async def update_profile(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to update profile. Please try again.",
+        )
+
+
+# ── PUT /me/change-password ──
+@router.put(
+    "/me/change-password",
+    response_model=dict,
+    status_code=status.HTTP_200_OK,
+    summary="Change current user's password",
+    responses={
+        200: {"description": "Password changed successfully"},
+        400: {"description": "Current password is incorrect"},
+        401: {"description": "Invalid or expired token"},
+        422: {"description": "New password does not meet requirements"},
+    },
+)
+async def change_password(
+    change_password_data: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Change password for currently authenticated user."""
+    try:
+        # Import password utilities
+        from app.utils.password import verify_password, hash_password
+
+        # Verify current password
+        if not verify_password(change_password_data.current_password, current_user.hashed_password):
+            logger.warning("❌ Password change failed: wrong current password for user %s", current_user.email)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Current password is incorrect",
+            )
+
+        # Hash and update new password
+        current_user.hashed_password = hash_password(change_password_data.new_password)
+
+        # Save to database
+        db.add(current_user)
+        await db.commit()
+        await db.refresh(current_user)
+
+        logger.info("🔐 Password changed successfully for user: %s", current_user.email)
+
+        return {"message": "Password changed successfully"}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        logger.error("❌ Password change failed: %s", str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to change password. Please try again.",
+        )
+
+
+# ── GET /me/stats ──
+@router.get(
+    "/me/stats",
+    response_model=UserStats,
+    status_code=status.HTTP_200_OK,
+    summary="Get current user's statistics",
+    responses={
+        200: {"description": "User statistics returned"},
+        401: {"description": "Invalid or expired token"},
+    },
+)
+async def get_user_stats(
+    current_user: User = Depends(get_current_user),
+):
+    """Get statistics for currently authenticated user (invoices, expenses, etc.)."""
+    try:
+        from datetime import datetime, timezone
+        from google.cloud.firestore_v1 import FieldFilter
+        from app.firebase_config import get_firestore
+
+        firestore_db = get_firestore()
+
+        # Query Firestore for all invoices belonging to this user
+        invoices_collection = firestore_db.collection("invoices")
+        query = invoices_collection.where(
+            filter=FieldFilter("user_id", "==", str(current_user.id))
+        )
+
+        # Get all documents
+        docs = query.stream()
+        docs_list = list(docs)
+
+        # Calculate statistics
+        total_invoices = len(docs_list)
+        total_expenses = 0.0
+
+        for doc in docs_list:
+            data = doc.to_dict()
+            # Extract amount from OCR result if available
+            if data.get("ocr_result") and isinstance(data.get("ocr_result"), dict):
+                ocr_data = data.get("ocr_result", {})
+                if "total_amount" in ocr_data:
+                    try:
+                        total_expenses += float(ocr_data["total_amount"])
+                    except (ValueError, TypeError):
+                        pass
+
+        # Calculate account age in days
+        account_age_days = (datetime.now(timezone.utc) - current_user.created_at).days
+
+        # Get last login timestamp
+        last_login = current_user.last_login_at
+
+        logger.info("📊 Stats retrieved for user: %s", current_user.email)
+
+        return UserStats(
+            total_invoices=total_invoices,
+            total_expenses=total_expenses,
+            account_age_days=account_age_days,
+            last_login=last_login,
+        )
+
+    except Exception as e:
+        logger.error("❌ Failed to get user stats: %s", str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve statistics. Please try again.",
+        )
+
+
+# ── DELETE /me ──
+@router.delete(
+    "/me",
+    response_model=dict,
+    status_code=status.HTTP_200_OK,
+    summary="Delete current user account",
+    responses={
+        200: {"description": "Account deleted successfully"},
+        400: {"description": "Password verification failed"},
+        401: {"description": "Invalid or expired token"},
+    },
+)
+async def delete_account(
+    delete_data: DeleteAccountRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Permanently delete the currently authenticated user's account."""
+    try:
+        from app.utils.password import verify_password
+
+        # Verify password before deletion
+        if not verify_password(delete_data.password, current_user.hashed_password):
+            logger.warning("❌ Account deletion refused: wrong password for user %s", current_user.email)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Password verification failed. Account deletion cancelled.",
+            )
+
+        # Mark user as inactive first (soft delete for audit trail)
+        current_user.is_active = False
+        db.add(current_user)
+        await db.commit()
+
+        logger.warning("🗑️  Account deleted for user: %s", current_user.email)
+
+        return {"message": "Account deleted successfully"}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        logger.error("❌ Account deletion failed: %s", str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to delete account. Please try again.",
         )

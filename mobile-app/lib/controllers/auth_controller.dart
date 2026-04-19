@@ -88,6 +88,22 @@ class AuthController extends AsyncNotifier<UserResponse?> {
     }
     state = const AsyncValue.data(null);
   }
+
+  /// Updates the user's profile information
+  Future<void> updateProfile({
+    String? firstName,
+    String? lastName,
+    String? avatarBase64,
+  }) async {
+    state = await AsyncValue.guard(() async {
+      final authRepo = ref.read(authRepositoryProvider);
+      return await authRepo.updateProfile(
+        firstName: firstName,
+        lastName: lastName,
+        avatarBase64: avatarBase64,
+      );
+    });
+  }
 }
 
 /// Global provider for the AuthController

@@ -129,7 +129,7 @@ parso==0.8.5
 passlib==1.7.4
 pathspec==1.0.4
 pbs-installer==2026.3.3
-pillow==12.1.1
+pillow==12.2.0
 pip-api==0.0.34
 pip-requirements-parser==32.0.1
 pip_audit==2.10.0
@@ -161,14 +161,14 @@ pyparsing==3.3.2
 pypdfium2==5.6.0
 pyproject_hooks==1.2.0
 pytesseract==0.3.13
-pytest==8.3.4
-pytest-asyncio==0.25.0
+pytest==8.3.5
+pytest-asyncio==0.26.0
 python-dateutil==2.9.0.post0
 python-discovery==1.1.1
 python-docx==1.2.0
 python-dotenv==1.0.1
 python-jose==3.4.0
-python-multipart==0.0.22
+python-multipart==0.0.26
 python-pptx==1.0.2
 pytokens==0.4.1
 pywin32==311; sys_platform == 'win32'

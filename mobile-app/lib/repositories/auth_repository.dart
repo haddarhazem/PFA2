@@ -83,4 +83,99 @@ class AuthRepository {
     await _apiClient.post('/api/v1/auth/logout');
     await _tokenStorage.clearTokens();
   }
+
+  /// Gets user statistics (invoices, expenses, account age, last login)
+  Future<UserStats> getStats() async {
+    final response = await _apiClient.get('/api/v1/auth/me/stats');
+
+    if (response.statusCode == 200) {
+      return UserStats.fromJson(response.data);
+    } else {
+      throw Exception(
+        response.data['detail'] ?? 'Failed to fetch user statistics',
+      );
+    }
+  }
+
+  /// Changes the user's password
+  Future<void> changePassword(
+    String currentPassword,
+    String newPassword,
+  ) async {
+    try {
+      final request = ChangePasswordRequest(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+
+      final response = await _apiClient.put(
+        '/api/v1/auth/me/change-password',
+        data: request.toJson(),
+      );
+
+      if (response.statusCode != 200) {
+        if (response.data is Map && response.data['detail'] != null) {
+          throw Exception(response.data['detail']);
+        }
+        throw Exception('Failed to change password');
+      }
+    } on DioException catch (e) {
+      throw Exception(e.message ?? 'Failed to change password');
+    }
+  }
+
+  /// Deletes the user's account (soft delete)
+  Future<void> deleteAccount(String password) async {
+    try {
+      final request = DeleteAccountRequest(password: password);
+
+      final response = await _apiClient.delete(
+        '/api/v1/auth/me',
+        data: request.toJson(),
+      );
+
+      if (response.statusCode == 200) {
+        // Clear tokens on successful deletion
+        await _tokenStorage.clearTokens();
+      } else {
+        if (response.data is Map && response.data['detail'] != null) {
+          throw Exception(response.data['detail']);
+        }
+        throw Exception('Failed to delete account');
+      }
+    } on DioException catch (e) {
+      throw Exception(e.message ?? 'Failed to delete account');
+    }
+  }
+
+  /// Updates the user's profile information (first name, last name, and avatar)
+  Future<UserResponse> updateProfile({
+    String? firstName,
+    String? lastName,
+    String? avatarBase64,
+  }) async {
+    try {
+      final request = UpdateProfileRequest(
+        firstName: firstName,
+        lastName: lastName,
+        avatarBase64: avatarBase64,
+      );
+
+      final response = await _apiClient.put(
+        '/api/v1/auth/me',
+        data: request.toJson(),
+      );
+
+      if (response.statusCode == 200) {
+        return UserResponse.fromJson(response.data);
+      } else {
+        if (response.data is Map && response.data['detail'] != null) {
+          throw Exception(response.data['detail']);
+        }
+        throw Exception('Failed to update profile');
+      }
+    } on DioException catch (e) {
+      throw Exception(e.message ?? 'Failed to update profile');
+    }
+  }
 }

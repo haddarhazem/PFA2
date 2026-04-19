@@ -93,6 +93,7 @@ class UserUpdate(BaseModel):
 
     first_name: Optional[str] = Field(None, min_length=1, max_length=100)
     last_name: Optional[str] = Field(None, min_length=1, max_length=100)
+    avatar_base64: Optional[str] = Field(None, description="Base64 encoded avatar image")
 
 
 # ── Response: Register Success ──
@@ -120,6 +121,8 @@ class UserResponse(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+    avatar_url: Optional[str] = None
+    last_login_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -190,3 +193,74 @@ class LogoutResponse(BaseModel):
     model_config = ConfigDict(
         json_schema_extra={"example": {"message": "Logged out successfully"}}
     )
+
+
+# ── Request: Change Password ──
+class ChangePasswordRequest(BaseModel):
+    """Schema for password change request."""
+
+    current_password: str = Field(
+        ...,
+        min_length=1,
+        description="Current password for verification",
+    )
+    new_password: str = Field(
+        ...,
+        min_length=8,
+        max_length=128,
+        description="New password (must satisfy strength requirements)",
+    )
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        """Validate new password has required complexity."""
+        if not re.search(r"[A-Z]", v):
+            raise ValueError(
+                "Password must contain at least one uppercase letter"
+            )
+        if not re.search(r"[a-z]", v):
+            raise ValueError(
+                "Password must contain at least one lowercase letter"
+            )
+        if not re.search(r"\d", v):
+            raise ValueError("Password must contain at least one digit")
+        if not re.search(r"[!@#$%^&*(),.?\":{}|<>]", v):
+            raise ValueError(
+                "Password must contain at least one special character"
+            )
+        return v
+
+
+# ── Response: User Statistics ──
+class UserStats(BaseModel):
+    """Schema for user statistics data."""
+
+    total_invoices: int = Field(..., ge=0, description="Total invoices created")
+    total_expenses: float = Field(
+        ..., ge=0, description="Sum of all invoice amounts"
+    )
+    account_age_days: int = Field(
+        ..., ge=0, description="Days since account creation"
+    )
+    last_login: Optional[datetime] = Field(
+        None, description="Last successful login timestamp"
+    )
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "total_invoices": 42,
+                "total_expenses": 5234.50,
+                "account_age_days": 95,
+                "last_login": "2026-04-19T14:30:00Z",
+            }
+        }
+    )
+
+
+# ── Request: Delete Account ──
+class DeleteAccountRequest(BaseModel):
+    """Schema for account deletion request (requires password verification)."""
+
+    password: str = Field(..., min_length=1, description="Password for verification")

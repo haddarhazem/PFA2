@@ -8,7 +8,9 @@ load_dotenv()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
+import os
 
 from app.config import settings
 from app.utils.logger import logger
@@ -88,3 +90,11 @@ app.add_middleware(
 app.include_router(auth_router, prefix="/api/v1/auth", tags=["Auth"])
 app.include_router(invoices.router, prefix="/api/v1")
 app.include_router(health.router)
+
+# ── Serve Static Files ──
+# Create static directory if it doesn't exist
+static_dir = os.path.join(os.path.dirname(__file__), "../static")
+os.makedirs(static_dir, exist_ok=True)
+
+# Mount static files for serving avatar images
+app.mount("/static", StaticFiles(directory=static_dir), name="static")

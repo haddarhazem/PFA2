@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import uuid
 from datetime import datetime
 
@@ -55,6 +57,13 @@ class User(Base):
         nullable=False,
     )
 
+    # ── Profile Media ──
+    avatar_url = mapped_column(
+        String(500),
+        nullable=True,
+        default=None,
+    )
+
     # ── Timestamps ──
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -66,6 +75,11 @@ class User(Base):
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False,
+    )
+    last_login_at = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+        default=None,
     )
 
     def __repr__(self) -> str:

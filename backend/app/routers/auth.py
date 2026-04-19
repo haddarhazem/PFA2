@@ -296,21 +296,42 @@ async def update_profile(
     import base64
     import os
     from datetime import datetime
+    from app.database import get_user_by_email
 
     if update_data.first_name is not None:
         current_user.first_name = update_data.first_name
     if update_data.last_name is not None:
         current_user.last_name = update_data.last_name
     
+    # Handle email update with uniqueness check
+    if update_data.email is not None:
+        # Check if new email is different from current email
+        if update_data.email != current_user.email:
+            # Check if email is already taken by another user
+            existing_user = await get_user_by_email(db, update_data.email)
+            if existing_user:
+                logger.warning("❌ Email update failed: email already in use for user %s", current_user.email)
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Email already in use by another account",
+                )
+            logger.info("📧 Email changed for user: %s → %s", current_user.email, update_data.email)
+            current_user.email = update_data.email
+    
     # Handle avatar upload if provided
-    if update_data.avatar_base64 is not None:
+    if update_data.avatar_base64 is not None and update_data.avatar_base64.strip():
         try:
+            logger.info("📷 Processing avatar for user: %s (size: %d bytes)", current_user.email, len(update_data.avatar_base64))
+            
             # Decode base64 image
             image_data = base64.b64decode(update_data.avatar_base64)
+            logger.info("✅ Decoded avatar image (size: %d bytes)", len(image_data))
             
             # Create avatars directory if it doesn't exist
             avatars_dir = os.path.join(os.path.dirname(__file__), "../../static/avatars")
+            logger.info("📁 Creating avatars directory: %s", avatars_dir)
             os.makedirs(avatars_dir, exist_ok=True)
+            logger.info("✅ Avatars directory ready")
             
             # Generate unique filename
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -318,17 +339,21 @@ async def update_profile(
             filepath = os.path.join(avatars_dir, filename)
             
             # Save image file
+            logger.info("💾 Saving avatar to: %s", filepath)
             with open(filepath, "wb") as f:
                 f.write(image_data)
+            logger.info("✅ Avatar file saved successfully")
             
             # Update user avatar_url to reference the file
             current_user.avatar_url = f"/static/avatars/{filename}"
-            logger.info("📷 Avatar updated for user: %s", current_user.email)
+            logger.info("📷 Avatar URL updated for user: %s", current_user.email)
         except Exception as e:
+            import traceback
             logger.error("❌ Failed to process avatar: %s", str(e))
+            logger.error("Traceback: %s", traceback.format_exc())
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid avatar image format.",
+                detail=f"Avatar upload failed: {str(e)}",
             )
 
     try:

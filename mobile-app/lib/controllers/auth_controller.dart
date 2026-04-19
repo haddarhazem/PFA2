@@ -93,6 +93,7 @@ class AuthController extends AsyncNotifier<UserResponse?> {
   Future<void> updateProfile({
     String? firstName,
     String? lastName,
+    String? email,
     String? avatarBase64,
   }) async {
     state = await AsyncValue.guard(() async {
@@ -100,6 +101,7 @@ class AuthController extends AsyncNotifier<UserResponse?> {
       return await authRepo.updateProfile(
         firstName: firstName,
         lastName: lastName,
+        email: email,
         avatarBase64: avatarBase64,
       );
     });

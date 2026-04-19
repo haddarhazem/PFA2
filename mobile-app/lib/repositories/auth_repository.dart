@@ -152,12 +152,14 @@ class AuthRepository {
   Future<UserResponse> updateProfile({
     String? firstName,
     String? lastName,
+    String? email,
     String? avatarBase64,
   }) async {
     try {
       final request = UpdateProfileRequest(
         firstName: firstName,
         lastName: lastName,
+        email: email,
         avatarBase64: avatarBase64,
       );
 

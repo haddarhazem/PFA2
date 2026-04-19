@@ -357,6 +357,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                         .updateProfile(
                                           firstName: _firstNameController.text,
                                           lastName: _lastNameController.text,
+                                          email: _emailController.text,
                                           avatarBase64: _selectedAvatarBase64,
                                         );
 

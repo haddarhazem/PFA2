@@ -93,7 +93,15 @@ class UserUpdate(BaseModel):
 
     first_name: Optional[str] = Field(None, min_length=1, max_length=100)
     last_name: Optional[str] = Field(None, min_length=1, max_length=100)
+    email: Optional[EmailStr] = Field(None, description="Email address")
     avatar_base64: Optional[str] = Field(None, description="Base64 encoded avatar image")
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None:
+            return v.strip().lower()
+        return v
 
 
 # ── Response: Register Success ──

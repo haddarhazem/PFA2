@@ -141,14 +141,21 @@ class DeleteAccountRequest {
 class UpdateProfileRequest {
   final String? firstName;
   final String? lastName;
+  final String? email;
   final String? avatarBase64;
 
-  UpdateProfileRequest({this.firstName, this.lastName, this.avatarBase64});
+  UpdateProfileRequest({
+    this.firstName,
+    this.lastName,
+    this.email,
+    this.avatarBase64,
+  });
 
   Map<String, dynamic> toJson() {
     return {
       if (firstName != null) 'first_name': firstName,
       if (lastName != null) 'last_name': lastName,
+      if (email != null) 'email': email,
       if (avatarBase64 != null) 'avatar_base64': avatarBase64,
     };
   }

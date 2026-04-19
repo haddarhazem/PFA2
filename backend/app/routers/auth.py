@@ -296,7 +296,6 @@ async def update_profile(
     import base64
     import os
     from datetime import datetime
-    from app.database import get_user_by_email
 
     if update_data.first_name is not None:
         current_user.first_name = update_data.first_name

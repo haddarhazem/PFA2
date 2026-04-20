@@ -24,7 +24,7 @@ class LLMService:
         # 2. Initialize the Groq LLM
         # Temperature is set to 0.0 to prevent creative hallucinations and ensure deterministic output
         self.llm = ChatGroq(
-            api_key=settings.GROQ_API_KEY,
+            api_key=settings.GROQ_API_KEY, 
             model_name=settings.LLM_MODEL,
             temperature=0.0,
             max_retries=2,

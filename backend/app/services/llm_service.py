@@ -39,13 +39,15 @@ class LLMService:
             prompt_template = PromptTemplate.from_template(
                 "{system_prompt}\n\n{markdown_text}"
             )
-            formatted_prompt = prompt_template.format(
-                system_prompt=self.system_prompt,
-                markdown_text=markdown_text
-            )
             
+            # Build the LangChain execution chain (LCEL)
+            chain = prompt_template | self.structured_llm
+
             logger.info(f"🧠 Sending {len(markdown_text)} chars to Groq ({settings.LLM_MODEL})...")
-            result: LLMInvoiceExtraction = self.structured_llm.invoke(formatted_prompt)
+            result: LLMInvoiceExtraction = chain.invoke({
+                "system_prompt": self.system_prompt,
+                "markdown_text": markdown_text
+            })
             return result.model_dump(exclude_none=True)
             
         except Exception as e:

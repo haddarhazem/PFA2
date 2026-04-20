@@ -89,21 +89,25 @@ class AuthController extends AsyncNotifier<UserResponse?> {
     state = const AsyncValue.data(null);
   }
 
-  /// Updates the user's profile information
-  Future<void> updateProfile({
-    String? firstName,
-    String? lastName,
-    String? email,
-    String? avatarBase64,
-  }) async {
+  /// Updates the user's profile information (first name, last name)
+  /// For avatar uploads, use uploadAvatar() instead
+  /// Note: Email cannot be changed after account creation
+  Future<void> updateProfile({String? firstName, String? lastName}) async {
     state = await AsyncValue.guard(() async {
       final authRepo = ref.read(authRepositoryProvider);
       return await authRepo.updateProfile(
         firstName: firstName,
         lastName: lastName,
-        email: email,
-        avatarBase64: avatarBase64,
       );
+    });
+  }
+
+  /// Uploads user avatar (JPEG or PNG) via multipart form-data
+  /// This is a separate operation from profile updates
+  Future<void> uploadAvatar(String filePath) async {
+    state = await AsyncValue.guard(() async {
+      final authRepo = ref.read(authRepositoryProvider);
+      return await authRepo.uploadAvatar(filePath);
     });
   }
 }

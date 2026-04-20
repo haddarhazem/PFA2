@@ -27,6 +27,9 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # ── Copy Application Code ──
 COPY . .
 
+# ── Create Static Directory for Avatars ──
+RUN mkdir -p /app/static/avatars
+
 # ── Expose Port ──
 EXPOSE 8000
 

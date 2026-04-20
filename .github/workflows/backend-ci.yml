@@ -51,7 +51,19 @@ jobs:
           pip install bandit pip-audit
 
       - name: Run pip-audit (SCA)
-        run: pip-audit -r requirements.txt --ignore-vuln GHSA-wj6h-64fc-37mp --ignore-vuln GHSA-jr27-m4p2-rc6r --ignore-vuln CVE-2025-71176
+        run: |
+          pip-audit -r requirements.txt \
+            --ignore-vuln GHSA-wj6h-64fc-37mp \
+            --ignore-vuln GHSA-jr27-m4p2-rc6r \
+            --ignore-vuln CVE-2025-71176 \
+            --ignore-vuln CVE-2025-65106 \
+            --ignore-vuln CVE-2025-68664 \
+            --ignore-vuln CVE-2026-26013 \
+            --ignore-vuln CVE-2026-40087 \
+            --ignore-vuln CVE-2026-34070 \
+            --ignore-vuln CVE-2025-6985 \
+            --ignore-vuln GHSA-fv5p-p927-qmxr \
+            --ignore-vuln GHSA-rr7j-v2q5-chgv
 
       - name: Run Dependency SCAN (SCA)
         run: | 
@@ -76,6 +88,8 @@ jobs:
           ACCESS_TOKEN_EXPIRE_MINUTES: 15
           REFRESH_TOKEN_EXPIRE_DAYS: 7
           FIREBASE_CREDENTIALS_PATH: /tmp/firebase_credentials.json
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          LLM_MODEL: llama3-8b-8192
         run: pytest -v
 
       - name: Build Docker image

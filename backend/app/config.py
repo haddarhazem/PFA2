@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     FIREBASE_CREDENTIALS_PATH: str = Field(default="./firebase-service-account.json")
     FIREBASE_STORAGE_BUCKET: str = Field(default="")
 
+    # ── LangChain & Groq ──
+    GROQ_API_KEY: str = Field(default="")
+    LLM_MODEL: str = Field(default="llama3-8b-8192")
+
     # ── File Upload ──
     MAX_FILE_SIZE_MB: int = Field(default=10)
     MAX_FILE_SIZE_BYTES: int = Field(default=10 * 1024 * 1024)

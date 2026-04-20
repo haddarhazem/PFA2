@@ -187,7 +187,7 @@ class AuthRepository {
       final formData = FormData.fromMap({
         'avatar_file': await MultipartFile.fromFile(
           filePath,
-          contentType: _getContentType(filePath),
+          contentType: DioMediaType.parse(_getContentType(filePath)),
         ),
       });
 

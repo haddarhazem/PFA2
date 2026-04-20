@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
-import 'dart:convert';
 import 'package:image/image.dart' as img;
 import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
@@ -23,7 +22,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   late TextEditingController _firstNameController;
   late TextEditingController _lastNameController;
   bool _isEditingInfo = false;
-  String? _selectedAvatarBase64;
   File? _selectedImageFile;
 
   @override
@@ -350,7 +348,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                                     setState(() {
                                       _isEditingInfo = false;
-                                      _selectedAvatarBase64 = null;
                                       _selectedImageFile = null;
                                     });
 

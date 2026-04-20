@@ -54,21 +54,11 @@ async def process_invoice_task(
         
         def parse_with_docling(file_path):
             # Importing here to prevent loading massive AI models on server startup
-            from docling.document_converter import DocumentConverter, PdfFormatOption, ImageFormatOption
-            from docling.datamodel.pipeline_options import PipelineOptions, OcrOptions
-            from docling.datamodel.base_models import InputFormat
+            from docling.document_converter import DocumentConverter
 
-            # Optimize AI model: Restrict OCR to French only for the Tunisian market
-            pipeline_options = PipelineOptions()
-            pipeline_options.ocr_options = OcrOptions(lang=["fr"])
-
-            converter = DocumentConverter(
-                allowed_formats=[InputFormat.PDF, InputFormat.IMAGE],
-                format_options={
-                    InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options),
-                    InputFormat.IMAGE: ImageFormatOption(pipeline_options=pipeline_options),
-                }
-            )
+            # Use default DocumentConverter which automatically handles PDFs and Images
+            # and natively supports Latin-based languages (like French) out of the box.
+            converter = DocumentConverter()
             result = converter.convert(file_path)
             return result.document.export_to_markdown()
             

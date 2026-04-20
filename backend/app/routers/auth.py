@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import OperationalError
 from typing import Optional
+import asyncio
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.database import get_db
@@ -26,6 +27,7 @@ from app.services.user_service import (
     create_user,
     authenticate_user,
 )
+from app.services.avatar_service import AvatarStorageService
 from app.utils.jwt import (
     create_access_token,
     create_refresh_token,
@@ -293,67 +295,11 @@ async def update_profile(
     db: AsyncSession = Depends(get_db),
 ):
     """Update current user profile information (Task: SCRUM-47)."""
-    import base64
-    import os
-    from datetime import datetime
 
     if update_data.first_name is not None:
         current_user.first_name = update_data.first_name
     if update_data.last_name is not None:
         current_user.last_name = update_data.last_name
-    
-    # Handle email update with uniqueness check
-    if update_data.email is not None:
-        # Check if new email is different from current email
-        if update_data.email != current_user.email:
-            # Check if email is already taken by another user
-            existing_user = await get_user_by_email(db, update_data.email)
-            if existing_user:
-                logger.warning("❌ Email update failed: email already in use for user %s", current_user.email)
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Email already in use by another account",
-                )
-            logger.info("📧 Email changed for user: %s → %s", current_user.email, update_data.email)
-            current_user.email = update_data.email
-    
-    # Handle avatar upload if provided
-    if update_data.avatar_base64 is not None and update_data.avatar_base64.strip():
-        try:
-            logger.info("📷 Processing avatar for user: %s (size: %d bytes)", current_user.email, len(update_data.avatar_base64))
-            
-            # Decode base64 image
-            image_data = base64.b64decode(update_data.avatar_base64)
-            logger.info("✅ Decoded avatar image (size: %d bytes)", len(image_data))
-            
-            # Create avatars directory if it doesn't exist
-            avatars_dir = os.path.join(os.path.dirname(__file__), "../../static/avatars")
-            logger.info("📁 Creating avatars directory: %s", avatars_dir)
-            os.makedirs(avatars_dir, exist_ok=True)
-            logger.info("✅ Avatars directory ready")
-            
-            # Generate unique filename
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = f"avatar_{current_user.id}_{timestamp}.jpg"
-            filepath = os.path.join(avatars_dir, filename)
-            
-            # Save image file
-            logger.info("💾 Saving avatar to: %s", filepath)
-            with open(filepath, "wb") as f:
-                f.write(image_data)
-            logger.info("✅ Avatar file saved successfully")
-            
-            # Update user avatar_url to reference the file
-            current_user.avatar_url = f"/static/avatars/{filename}"
-            logger.info("📷 Avatar URL updated for user: %s", current_user.email)
-        except Exception as e:
-            import traceback
-            logger.error("❌ Failed to process avatar: %s", str(e))
-            logger.error("Traceback: %s", traceback.format_exc())
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Avatar upload failed: {str(e)}",
-            )
 
     try:
         db.add(current_user)
@@ -367,6 +313,67 @@ async def update_profile(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to update profile. Please try again.",
+        )
+
+
+# ── POST /me/avatar ──
+@router.post(
+    "/me/avatar",
+    response_model=UserResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Upload user avatar",
+    responses={
+        200: {"description": "Avatar uploaded successfully"},
+        400: {"description": "Invalid image format or file too large"},
+        401: {"description": "Invalid or expired token"},
+        415: {"description": "Unsupported media type (only JPEG/PNG)"},
+    },
+)
+async def upload_avatar(
+    avatar_file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Upload user avatar (JPEG or PNG format).
+    Directly uploads binary file to Firebase Storage.
+    Replaces old avatar if one exists.
+    """
+    try:
+        # Validate file type
+        allowed_types = {"image/jpeg", "image/png"}
+        if avatar_file.content_type not in allowed_types:
+            logger.warning("❌ Invalid avatar MIME type: %s for user %s", avatar_file.content_type, current_user.email)
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail=f"Only JPEG and PNG images are supported. Got: {avatar_file.content_type}",
+            )
+
+        # Read file data
+        image_data = await avatar_file.read()
+        logger.info("🎨 Received avatar file for user: %s (size: %d bytes, type: %s)", 
+                   current_user.email, len(image_data), avatar_file.content_type)
+
+        # Upload to Firebase Storage
+        avatar_service = AvatarStorageService()
+        avatar_url = await asyncio.to_thread(
+            avatar_service.upload_avatar,
+            str(current_user.id),
+            image_data
+        )
+
+        logger.info("✅ Avatar uploaded to Firebase: %s", avatar_url)
+        # Note: Avatar URL is NOT stored in database - constructed dynamically from user_id
+        
+        return current_user
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("❌ Failed to upload avatar: %s", str(e))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Avatar upload failed: {str(e)}",
         )
 
 

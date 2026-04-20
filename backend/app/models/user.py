@@ -57,13 +57,6 @@ class User(Base):
         nullable=False,
     )
 
-    # ── Profile Media ──
-    avatar_url = mapped_column(
-        String(500),
-        nullable=True,
-        default=None,
-    )
-
     # ── Timestamps ──
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

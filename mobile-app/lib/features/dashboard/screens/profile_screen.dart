@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
-import 'dart:convert';
 import 'package:image/image.dart' as img;
 import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
 import 'package:invoice_scanner/controllers/user_profile_controller.dart';
 import 'package:invoice_scanner/models/auth_models.dart';
+
+// Firebase Storage bucket name (from your Firebase project)
+const String FIREBASE_BUCKET_NAME = 'my-project-invoices';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -19,9 +21,7 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   late TextEditingController _firstNameController;
   late TextEditingController _lastNameController;
-  late TextEditingController _emailController;
   bool _isEditingInfo = false;
-  String? _selectedAvatarBase64;
   File? _selectedImageFile;
 
   @override
@@ -29,14 +29,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     super.initState();
     _firstNameController = TextEditingController();
     _lastNameController = TextEditingController();
-    _emailController = TextEditingController();
   }
 
   @override
   void dispose() {
     _firstNameController.dispose();
     _lastNameController.dispose();
-    _emailController.dispose();
     super.dispose();
   }
 
@@ -54,7 +52,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         if (!_isEditingInfo && _firstNameController.text.isEmpty) {
           _firstNameController.text = user.firstName;
           _lastNameController.text = user.lastName;
-          _emailController.text = user.email;
         }
 
         return SingleChildScrollView(
@@ -140,26 +137,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         CircleAvatar(
                           key: ValueKey(
                             _selectedImageFile?.path ??
-                                _getFullAvatarUrl(user.avatarUrl ?? ''),
+                                _getFirebaseAvatarUrl(user.id),
                           ),
                           radius: 40,
                           backgroundColor: AppColors.primary,
                           backgroundImage: _selectedImageFile != null
                               ? FileImage(_selectedImageFile!)
-                              : (user.avatarUrl != null
-                                    ? NetworkImage(
-                                        _getFullAvatarUrl(user.avatarUrl!),
-                                      )
-                                    : null),
-                          child:
-                              _selectedImageFile == null &&
-                                  user.avatarUrl == null
-                              ? const Icon(
-                                  Icons.person,
-                                  size: 40,
-                                  color: Colors.white,
-                                )
-                              : null,
+                              : NetworkImage(_getFirebaseAvatarUrl(user.id)),
+                          child: null,
                         ),
                         Positioned(
                           bottom: 0,
@@ -182,19 +167,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   )
                 else
                   CircleAvatar(
-                    key: ValueKey(_getFullAvatarUrl(user.avatarUrl ?? '')),
+                    key: ValueKey(_getFirebaseAvatarUrl(user.id)),
                     radius: 40,
                     backgroundColor: AppColors.primary,
-                    backgroundImage: user.avatarUrl != null
-                        ? NetworkImage(_getFullAvatarUrl(user.avatarUrl!))
-                        : null,
-                    child: user.avatarUrl == null
-                        ? const Icon(
-                            Icons.person,
-                            size: 40,
-                            color: Colors.white,
-                          )
-                        : null,
+                    backgroundImage: NetworkImage(
+                      _getFirebaseAvatarUrl(user.id),
+                    ),
                   ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -250,24 +228,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               controller: _lastNameController,
                               decoration: InputDecoration(
                                 labelText: 'Last Name',
-                                labelStyle: const TextStyle(
-                                  color: Colors.black54,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                border: const OutlineInputBorder(),
-                                isDense: true,
-                                contentPadding: const EdgeInsets.all(8),
-                              ),
-                              style: const TextStyle(
-                                color: Colors.black87,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              controller: _emailController,
-                              decoration: InputDecoration(
-                                labelText: 'Email',
                                 labelStyle: const TextStyle(
                                   color: Colors.black54,
                                   fontWeight: FontWeight.w500,
@@ -338,7 +298,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           _isEditingInfo = false;
                           _firstNameController.text = user.firstName;
                           _lastNameController.text = user.lastName;
-                          _emailController.text = user.email;
                         });
                       },
                       child: const Text('Cancel'),
@@ -352,14 +311,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           onPressed: _isEditingInfo
                               ? () async {
                                   try {
+                                    // Debug logging
+                                    print('📤 Sending profile update:');
+                                    print(
+                                      '   - firstName: ${_firstNameController.text}',
+                                    );
+                                    print(
+                                      '   - lastName: ${_lastNameController.text}',
+                                    );
+
+                                    // Update profile (name only - email cannot be changed)
                                     await ref
                                         .read(authControllerProvider.notifier)
                                         .updateProfile(
                                           firstName: _firstNameController.text,
                                           lastName: _lastNameController.text,
-                                          email: _emailController.text,
-                                          avatarBase64: _selectedAvatarBase64,
                                         );
+
+                                    // Upload avatar separately if selected
+                                    if (_selectedImageFile != null) {
+                                      print(
+                                        '📤 Uploading avatar: ${_selectedImageFile!.path}',
+                                      );
+                                      await ref
+                                          .read(authControllerProvider.notifier)
+                                          .uploadAvatar(
+                                            _selectedImageFile!.path,
+                                          );
+                                    }
 
                                     if (!context.mounted) return;
 
@@ -369,7 +348,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                                     setState(() {
                                       _isEditingInfo = false;
-                                      _selectedAvatarBase64 = null;
                                       _selectedImageFile = null;
                                     });
 
@@ -809,16 +787,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       // Encode to JPEG with 80% quality
       final compressedBytes = img.encodeJpg(resized, quality: 80);
 
-      // Convert to base64
-      final base64String = base64Encode(compressedBytes);
+      // Save compressed image to temporary file for upload
+      final tempDir = Directory.systemTemp;
+      final compressedFile = File('${tempDir.path}/avatar_compressed.jpg');
+      await compressedFile.writeAsBytes(compressedBytes);
 
       if (!context.mounted) return;
 
-      // Store the base64 string AND the compressed image file for preview
-      final previewFile = File(image.path);
+      // Store the compressed image file for preview and upload
       setState(() {
-        _selectedAvatarBase64 = base64String;
-        _selectedImageFile = previewFile;
+        _selectedImageFile = compressedFile;
       });
 
       // ignore: use_build_context_synchronously
@@ -839,18 +817,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
   }
 
-  /// Converts relative avatar URLs to full URLs with cache busting
-  /// If the URL starts with '/', prepends the base URL
-  /// Adds a cache buster (timestamp) to force fresh image load
-  String _getFullAvatarUrl(String avatarUrl) {
-    String fullUrl;
-    if (avatarUrl.startsWith('/')) {
-      fullUrl = 'https://invoicesapp.software$avatarUrl';
-    } else {
-      fullUrl = avatarUrl;
-    }
-    // Add cache buster to force fresh image load
-    final cacheBuster = DateTime.now().millisecondsSinceEpoch;
-    return '$fullUrl?v=$cacheBuster';
+  /// Constructs the Firebase Storage public URL for a user's avatar
+  /// Format: https://firebasestorage.googleapis.com/v0/b/{bucket}/o/avatars%2F{user_id}.jpg?alt=media
+  String _getFirebaseAvatarUrl(String userId) {
+    return 'https://firebasestorage.googleapis.com/v0/b/$FIREBASE_BUCKET_NAME/o/avatars%2F$userId.jpg?alt=media&v=${DateTime.now().millisecondsSinceEpoch}';
   }
 }

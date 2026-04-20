@@ -148,19 +148,17 @@ class AuthRepository {
     }
   }
 
-  /// Updates the user's profile information (first name, last name, and avatar)
+  /// Updates the user's profile information (first name, last name)
+  /// For avatar uploads, use uploadAvatar() instead
+  /// Note: Email cannot be changed after account creation
   Future<UserResponse> updateProfile({
     String? firstName,
     String? lastName,
-    String? email,
-    String? avatarBase64,
   }) async {
     try {
       final request = UpdateProfileRequest(
         firstName: firstName,
         lastName: lastName,
-        email: email,
-        avatarBase64: avatarBase64,
       );
 
       final response = await _apiClient.put(
@@ -179,5 +177,43 @@ class AuthRepository {
     } on DioException catch (e) {
       throw Exception(e.message ?? 'Failed to update profile');
     }
+  }
+
+  /// Uploads user avatar (JPEG or PNG) via multipart form-data
+  /// This is a separate endpoint from profile updates
+  Future<UserResponse> uploadAvatar(String filePath) async {
+    try {
+      // Create multipart form data with the avatar file
+      final formData = FormData.fromMap({
+        'avatar_file': await MultipartFile.fromFile(
+          filePath,
+          contentType: DioMediaType.parse(_getContentType(filePath)),
+        ),
+      });
+
+      final response = await _apiClient.post(
+        '/api/v1/auth/me/avatar',
+        data: formData,
+      );
+
+      if (response.statusCode == 200) {
+        return UserResponse.fromJson(response.data);
+      } else {
+        if (response.data is Map && response.data['detail'] != null) {
+          throw Exception(response.data['detail']);
+        }
+        throw Exception('Failed to upload avatar');
+      }
+    } on DioException catch (e) {
+      throw Exception(e.message ?? 'Failed to upload avatar');
+    }
+  }
+
+  /// Determines content type from file path extension
+  String _getContentType(String filePath) {
+    if (filePath.toLowerCase().endsWith('.png')) {
+      return 'image/png';
+    }
+    return 'image/jpeg'; // Default to JPEG
   }
 }

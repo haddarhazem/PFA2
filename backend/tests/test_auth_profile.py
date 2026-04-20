@@ -8,7 +8,7 @@ unauthorized access handling, and database error rollbacks.
 import pytest
 import uuid
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -126,3 +126,82 @@ def test_update_profile_db_failure_rollback(client, mock_db_session, test_user):
 
     assert response.status_code == 500
     mock_db_session.rollback.assert_called_once()
+
+
+# --- Test Cases: Avatar Upload (POST /me/avatar) ---
+
+
+def test_upload_avatar_jpeg_success(client, mock_db_session, test_user):
+    """Test 200 OK: Successfully uploads JPEG avatar."""
+    # Minimal valid JPEG data (1x1 pixel)
+    jpeg_data = bytes([
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
+        0x01, 0x01, 0x00, 0x48, 0x00, 0x48, 0x00, 0x00, 0xFF, 0xD9
+    ])
+    
+    with patch('app.routers.auth.AvatarStorageService') as mock_avatar_service:
+        mock_service_instance = mock_avatar_service.return_value
+        mock_service_instance.upload_avatar.return_value = "https://firebasestorage.googleapis.com/v0/b/my-project-invoices/o/avatars%2F{user_id}.jpg?alt=media"
+        
+        # Upload as multipart form-data
+        response = client.post(
+            "/api/v1/auth/me/avatar",
+            files={"avatar_file": ("avatar.jpg", jpeg_data, "image/jpeg")},
+        )
+        
+        assert response.status_code == 200
+        data = response.json()
+        assert data["email"] == test_user.email
+        
+        # Verify avatar was uploaded to Firebase
+        mock_service_instance.upload_avatar.assert_called_once()
+
+
+def test_upload_avatar_png_success(client, mock_db_session, test_user):
+    """Test 200 OK: Successfully uploads PNG avatar."""
+    # Minimal valid PNG data
+    png_data = bytes([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+        0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xDE, 0xFF, 0xD9
+    ])
+    
+    with patch('app.routers.auth.AvatarStorageService') as mock_avatar_service:
+        mock_service_instance = mock_avatar_service.return_value
+        mock_service_instance.upload_avatar.return_value = "https://firebasestorage.googleapis.com/v0/b/my-project-invoices/o/avatars%2F{user_id}.png?alt=media"
+        
+        response = client.post(
+            "/api/v1/auth/me/avatar",
+            files={"avatar_file": ("avatar.png", png_data, "image/png")},
+        )
+        
+        assert response.status_code == 200
+        data = response.json()
+        assert data["email"] == test_user.email
+
+
+def test_upload_avatar_invalid_format(client):
+    """Test 415 Unsupported Media Type: Invalid image format."""
+    response = client.post(
+        "/api/v1/auth/me/avatar",
+        files={"avatar_file": ("invalid.txt", b"not an image", "text/plain")},
+    )
+    
+    assert response.status_code == 415
+    assert "Only JPEG and PNG images are supported" in response.json()["detail"]
+
+
+def test_upload_avatar_unauthorized():
+    """Test 401 Unauthorized: Avatar upload without token."""
+    # Create a fresh TestClient without the authenticated dependencies
+    # by not using the client fixture
+    from fastapi.testclient import TestClient
+    
+    test_client = TestClient(app)
+    response = test_client.post(
+        "/api/v1/auth/me/avatar",
+        files={"avatar_file": ("avatar.jpg", b"fake", "image/jpeg")},
+    )
+    
+    # Should be 401 when no auth token is provided
+    assert response.status_code == 401

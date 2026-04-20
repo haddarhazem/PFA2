@@ -61,7 +61,6 @@ class UserResponse {
   final String email;
   final String firstName;
   final String lastName;
-  final String? avatarUrl;
   final String? role;
 
   UserResponse({
@@ -69,7 +68,6 @@ class UserResponse {
     required this.email,
     required this.firstName,
     required this.lastName,
-    this.avatarUrl,
     this.role,
   });
 
@@ -79,7 +77,6 @@ class UserResponse {
       email: json['email'] as String,
       firstName: json['first_name'] as String,
       lastName: json['last_name'] as String,
-      avatarUrl: json['avatar_url'] as String?,
       role: json['role'] as String?,
     );
   }
@@ -138,25 +135,17 @@ class DeleteAccountRequest {
 }
 
 /// Model for Update Profile Request (PUT /api/v1/auth/me)
+/// For avatar uploads, use POST /api/v1/auth/me/avatar with multipart form-data
 class UpdateProfileRequest {
   final String? firstName;
   final String? lastName;
-  final String? email;
-  final String? avatarBase64;
 
-  UpdateProfileRequest({
-    this.firstName,
-    this.lastName,
-    this.email,
-    this.avatarBase64,
-  });
+  UpdateProfileRequest({this.firstName, this.lastName});
 
   Map<String, dynamic> toJson() {
     return {
       if (firstName != null) 'first_name': firstName,
       if (lastName != null) 'last_name': lastName,
-      if (email != null) 'email': email,
-      if (avatarBase64 != null) 'avatar_base64': avatarBase64,
     };
   }
 }

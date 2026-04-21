@@ -2,6 +2,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
 import 'package:invoice_scanner/core/providers/app_providers.dart';
+import 'package:invoice_scanner/controllers/invoice_list_controller.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -50,8 +51,7 @@ class PushNotificationService {
 
       if (message.data['type'] == 'invoice_update') {
         debugPrint('✅ Invoice extraction finished! Triggering UI refresh...');
-        // Uncomment this once your invoice controller is ready:
-        // _ref.read(invoiceListControllerProvider.notifier).refresh();
+        _ref.read(invoiceListControllerProvider.notifier).refresh();
       }
     });
 

@@ -48,6 +48,8 @@ jobs:
           script: |
             cd /opt/pfa2
             docker login ghcr.io -u ${{ github.repository_owner }} -p ${{ secrets.GHCR_PAT }}
+            # Stop the app and aggressively wipe old images BEFORE pulling to guarantee space
+            docker compose -f docker-compose.prod.yml down
+            docker system prune -af --volumes
             docker compose -f docker-compose.prod.yml pull backend
             docker compose -f docker-compose.prod.yml up -d
-            docker image prune -f

@@ -45,11 +45,14 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
+          command_timeout: 30m
           script: |
             cd /opt/pfa2
             docker login ghcr.io -u ${{ github.repository_owner }} -p ${{ secrets.GHCR_PAT }}
-            # Stop the app and aggressively wipe old images BEFORE pulling to guarantee space
-            docker compose -f docker-compose.prod.yml down
-            docker system prune -af --volumes
+            
+            # Safely stop ONLY the backend so the database and its data stay alive
+            docker compose -f docker-compose.prod.yml stop backend
+            docker compose -f docker-compose.prod.yml rm -f backend
+            docker image prune -af
             docker compose -f docker-compose.prod.yml pull backend
             docker compose -f docker-compose.prod.yml up -d

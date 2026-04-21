@@ -100,7 +100,8 @@ def test_upload_avatar_jpeg_success(avatar_service, mock_storage_bucket, mock_bl
     assert mock_storage_bucket.blob.call_count == 2
     mock_storage_bucket.blob.assert_any_call(f"avatars/{TEST_USER_ID}.jpg")
     mock_blob.upload_from_file.assert_called_once()
-    mock_blob.make_public.assert_called_once()
+    # Note: make_public() is no longer called when uniform bucket-level access is enabled
+    # Public access is controlled at the bucket level instead
     
     # Verify return value is a URL
     assert result == mock_blob.public_url

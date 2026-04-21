@@ -342,10 +342,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                                     if (!context.mounted) return;
 
-                                    // Refresh user data to show updated avatar
-                                    // ignore: unused_result
-                                    ref.refresh(authControllerProvider.future);
-
                                     setState(() {
                                       _isEditingInfo = false;
                                       _selectedImageFile = null;
@@ -360,6 +356,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                         ),
                                         backgroundColor: Colors.green,
                                       ),
+                                    );
+
+                                    // Refresh user data in background without disrupting UI
+                                    Future.delayed(
+                                      const Duration(milliseconds: 500),
+                                      () {
+                                        if (context.mounted) {
+                                          // ignore: unused_result
+                                          ref.refresh(
+                                            authControllerProvider.future,
+                                          );
+                                        }
+                                      },
                                     );
                                   } catch (e) {
                                     if (!context.mounted) return;
@@ -762,15 +771,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
       if (!context.mounted) return;
 
-      // Show loading indicator
-      // ignore: use_build_context_synchronously
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Compressing image...'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-
       // Read image file
       final imageFile = File(image.path);
       final imageBytes = await imageFile.readAsBytes();
@@ -789,7 +789,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
       // Save compressed image to temporary file for upload
       final tempDir = Directory.systemTemp;
-      final compressedFile = File('${tempDir.path}/avatar_compressed.jpg');
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final compressedFile = File(
+        '${tempDir.path}/avatar_compressed_$timestamp.jpg',
+      );
       await compressedFile.writeAsBytes(compressedBytes);
 
       if (!context.mounted) return;
@@ -798,16 +801,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       setState(() {
         _selectedImageFile = compressedFile;
       });
-
-      // ignore: use_build_context_synchronously
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Avatar selected (${(compressedBytes.length / 1024).toStringAsFixed(2)} KB). Save to upload.',
-          ),
-          backgroundColor: Colors.green,
-        ),
-      );
     } catch (e) {
       if (!context.mounted) return;
       // ignore: use_build_context_synchronously

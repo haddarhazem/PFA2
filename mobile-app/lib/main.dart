@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:invoice_scanner/core/theme/app_theme.dart';
 import 'package:invoice_scanner/features/auth/screens/login_screen.dart';
 import 'package:invoice_scanner/features/auth/screens/signup_screen.dart';
@@ -7,12 +8,24 @@ import 'features/dashboard/screens/dashboard_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
 import 'package:invoice_scanner/core/providers/app_providers.dart';
+import 'package:invoice_scanner/services/push_notification_service.dart';
 
-void main() {
+void main() async {
   // Ensures Flutter is initialized before native plugins
   WidgetsFlutterBinding.ensureInitialized();
 
-  runApp(const ProviderScope(child: InvoiceApp()));
+  // Initialize Firebase
+  await Firebase.initializeApp();
+
+  // Create a ProviderContainer to initialize our services before the app runs
+  final container = ProviderContainer();
+
+  // Initialize the Push Notification Service
+  await container.read(pushNotificationServiceProvider).init();
+
+  runApp(
+    UncontrolledProviderScope(container: container, child: const InvoiceApp()),
+  );
 }
 
 class InvoiceApp extends ConsumerStatefulWidget {

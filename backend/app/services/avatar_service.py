@@ -75,10 +75,9 @@ class AvatarStorageService:
                 timeout=30,
             )
 
-            # Make blob publicly readable
-            blob.make_public()
-
             # Construct public URL
+            # Note: Public access is controlled via bucket-level uniform access settings
+            # No need to call make_public() when uniform bucket-level access is enabled
             public_url = blob.public_url
 
             logger.info(f"✅ Avatar uploaded successfully: {public_url}")

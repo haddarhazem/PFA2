@@ -7,9 +7,10 @@ import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
 import 'package:invoice_scanner/controllers/user_profile_controller.dart';
 import 'package:invoice_scanner/models/auth_models.dart';
+import 'dart:async';
 
 // Firebase Storage bucket name (from your Firebase project)
-const String FIREBASE_BUCKET_NAME = 'my-project-invoices';
+const String firebaseBucketName = 'invoice-scanner-664cc';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -402,14 +403,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           onPressed: _isEditingInfo
                               ? () async {
                                   try {
-                                    print('📤 Sending profile update:');
-                                    print(
-                                      '   - firstName: ${_firstNameController.text}',
-                                    );
-                                    print(
-                                      '   - lastName: ${_lastNameController.text}',
-                                    );
-
                                     await ref
                                         .read(authControllerProvider.notifier)
                                         .updateProfile(
@@ -418,9 +411,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                         );
 
                                     if (_selectedImageFile != null) {
-                                      print(
-                                        '📤 Uploading avatar: ${_selectedImageFile!.path}',
-                                      );
                                       await ref
                                           .read(authControllerProvider.notifier)
                                           .uploadAvatar(
@@ -436,8 +426,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       _avatarCacheBuster++;
                                     });
 
-                                    await ref.refresh(
-                                      authControllerProvider.future,
+                                    unawaited(
+                                      ref.refresh(
+                                        authControllerProvider.future,
+                                      ),
                                     );
 
                                     if (!context.mounted) return;
@@ -1584,6 +1576,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// Format: https://storage.googleapis.com/{bucket}.firebasestorage.app/avatars/{user_id}.jpg
   /// Includes cache buster parameter to force image refresh after upload
   String _getFirebaseAvatarUrl(String userId) {
-    return 'https://storage.googleapis.com/invoice-scanner-664cc.firebasestorage.app/avatars/$userId.jpg?v=$_avatarCacheBuster';
+    return 'https://storage.googleapis.com/$firebaseBucketName.firebasestorage.app/avatars/$userId.jpg?v=$_avatarCacheBuster';
   }
 }

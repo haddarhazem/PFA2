@@ -279,7 +279,8 @@ async def upload_invoice(
             user_id=user_id,
             storage_path=storage_path,
             firestore_service=firestore_service,
-            storage_service=storage_service
+            storage_service=storage_service,
+            fcm_token=current_user.fcm_token
         )
 
         return response

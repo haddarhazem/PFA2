@@ -29,6 +29,7 @@ async def process_invoice_task(
     storage_path: str,
     firestore_service: Any,  # Type hinted as Any until we import it safely
     storage_service: Any,
+    fcm_token: str = None,
 ):
     """
     Background task to process an uploaded invoice using Docling.
@@ -118,6 +119,13 @@ async def process_invoice_task(
                 "ocr_result": ocr_result
             }
         )
+        
+        # STEP 6: Send Push Notification to Flutter app
+        if fcm_token:
+            from app.services.notification_service import send_invoice_processed_notification
+            await run_in_threadpool(
+                send_invoice_processed_notification, fcm_token, invoice_id
+            )
         
     except Exception as e:
         logger.error("❌ Background processing failed for %s: %s", invoice_id, str(e))

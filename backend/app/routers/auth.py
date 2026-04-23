@@ -21,6 +21,7 @@ from app.schemas.user import (
     ChangePasswordRequest,
     UserStats,
     DeleteAccountRequest,
+    FCMTokenUpdate,
 )
 from app.services.user_service import (
     get_user_by_email,
@@ -547,4 +548,39 @@ async def delete_account(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to delete account. Please try again.",
+        )
+
+
+# ── PATCH /me/fcm-token ──
+@router.patch(
+    "/me/fcm-token",
+    response_model=dict,
+    status_code=status.HTTP_200_OK,
+    summary="Update current user's FCM token",
+    responses={
+        200: {"description": "FCM token updated successfully"},
+        401: {"description": "Invalid or expired token"},
+        500: {"description": "Failed to update FCM token"},
+    },
+)
+async def update_fcm_token(
+    token_data: FCMTokenUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Register or update the device's FCM token for push notifications."""
+    try:
+        current_user.fcm_token = token_data.fcm_token
+        db.add(current_user)
+        await db.commit()
+        
+        logger.info("📱 FCM token updated for user: %s", current_user.email)
+        return {"message": "FCM token updated successfully"}
+        
+    except Exception as e:
+        await db.rollback()
+        logger.error("❌ Failed to update FCM token: %s", str(e))
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to update FCM token. Please try again.",
         )

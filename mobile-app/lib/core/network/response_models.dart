@@ -239,7 +239,12 @@ class PaginatedResponse<T> {
     T Function(Map<String, dynamic>) itemParser,
   ) {
     // Extract items list - backend might use 'items', 'data', 'results', etc.
-    final itemsList = json['items'] ?? json['data'] ?? json['results'] ?? [];
+    final itemsList =
+        json['invoices'] ??
+        json['items'] ??
+        json['data'] ??
+        json['results'] ??
+        [];
 
     final items =
         (itemsList as List?)
@@ -251,7 +256,12 @@ class PaginatedResponse<T> {
       items: items,
       total: json['total'] ?? items.length,
       page: json['page'] ?? 1,
-      pageSize: json['page_size'] ?? json['pageSize'] ?? items.length,
+      // ✅ FIXED: Added 'limit' to match the backend API response.
+      pageSize:
+          json['limit'] ??
+          json['page_size'] ??
+          json['pageSize'] ??
+          items.length,
     );
   }
 

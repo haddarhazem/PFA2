@@ -262,3 +262,10 @@ class DeleteAccountRequest(BaseModel):
     """Schema for account deletion request (requires password verification)."""
 
     password: str = Field(..., min_length=1, description="Password for verification")
+
+
+# ── Request: Update FCM Token ──
+class FCMTokenUpdate(BaseModel):
+    """Schema for updating Firebase Cloud Messaging token."""
+
+    fcm_token: str = Field(..., min_length=1, description="FCM device token")

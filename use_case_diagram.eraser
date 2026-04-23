@@ -1,0 +1,102 @@
+diagram
+  title "Invoice Scanning Application - Use Case Diagram"
+
+  // PRIMARY ACTORS (Left side - vertical)
+  actor Admin as "Admin"
+  actor User as "User"
+
+  // SECONDARY ACTORS (Right side - vertical)
+  actor OCR as "OCR\n(Docling +\nPyTorch)"
+  actor LangChain as "LangChain"
+  actor NotificationService as "Notification\nService"
+
+  // SYSTEM BOUNDARY
+  system InvoiceApp as "Invoice Scanning Application" {
+    
+    // USER USE CASES
+    usecase SignUpLogin as "Sign Up / Login"
+    usecase ViewDashboard as "View Dashboard"
+    usecase AddNewInvoices as "Add New Invoices"
+    usecase CapturePhoto as "Capture Invoice Photo"
+    usecase ImportFile as "Import Invoice File"
+    usecase UploadInvoice as "Upload Invoice"
+    usecase PreviewImage as "Preview Captured Image"
+    usecase ReviewExtractedData as "Review Extracted Data"
+    usecase EditInvoiceFields as "Edit Invoice Fields"
+    usecase ExportXML as "Export Invoices as XML"
+    usecase SearchInvoices as "Search Invoices"
+    usecase FilterByCategory as "Filter by Category"
+    usecase DeleteInvoices as "Delete Invoices"
+    usecase ModifySettings as "Modify Account Settings"
+    usecase ReceiveNotification as "Receive Notification"
+    
+    // SYSTEM USE CASES
+    usecase ExtractInvoiceData as "Extract Invoice Data"
+    usecase ProcessOCRResults as "Process OCR Results"
+    
+    // ADMIN USE CASES
+    usecase ManageUsers as "View/Manage User Accounts"
+
+    // RELATIONSHIPS - USER
+    User --> SignUpLogin
+    User --> ViewDashboard
+    User --> AddNewInvoices
+    User --> PreviewImage
+    User --> ReviewExtractedData
+    User --> EditInvoiceFields
+    User --> ExportXML
+    User --> SearchInvoices
+    User --> FilterByCategory
+    User --> DeleteInvoices
+    User --> ModifySettings
+    User --> ReceiveNotification
+
+    // RELATIONSHIPS - ADMIN
+    Admin --> ManageUsers
+
+    // RELATIONSHIPS - SECONDARY ACTORS
+    OCR --> ExtractInvoiceData
+    LangChain --> ProcessOCRResults
+    NotificationService --> ReceiveNotification
+
+    // INCLUDE RELATIONSHIPS
+    AddNewInvoices --|> CapturePhoto
+    AddNewInvoices --|> ImportFile
+    AddNewInvoices --|> UploadInvoice
+    UploadInvoice --|> ExtractInvoiceData
+    ExtractInvoiceData --|> ProcessOCRResults
+    ReviewExtractedData --|> EditInvoiceFields
+
+    // EXTEND RELATIONSHIPS (Optional)
+    EditInvoiceFields ..> ExportXML : extends
+  }
+
+  // LAYOUT CONSTRAINTS
+  actor:Admin {
+    position: left
+    rank: top
+  }
+
+  actor:User {
+    position: left
+    rank: middle
+  }
+
+  actor:OCR {
+    position: right
+    rank: top
+  }
+
+  actor:LangChain {
+    position: right
+    rank: middle
+  }
+
+  actor:NotificationService {
+    position: right
+    rank: bottom
+  }
+
+  system:InvoiceApp {
+    position: center
+  }

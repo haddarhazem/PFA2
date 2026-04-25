@@ -73,10 +73,12 @@ jobs:
 
       - name: Upload SAST report
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: bandit-security-security
           path: backend/bandit_report.json
+          retention-days: 1
 
       - name : Set up Firebase credentials
         run: | 

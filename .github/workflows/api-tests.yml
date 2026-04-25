@@ -93,3 +93,4 @@ jobs:
         with:
           name: postman-test-results
           path: results.json
+          retention-days: 1

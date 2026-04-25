@@ -119,8 +119,8 @@
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test(\"Status code is 200\", function () {",
-              "    pm.response.to.have.status(200);",
+              "pm.test(\"Status code is 415 (Invalid File Type)\", function () {",
+              "    pm.response.to.have.status(415);",
               "});"
             ],
             "type": "text/javascript"
@@ -173,8 +173,8 @@
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test(\"Status code is 415 (Invalid File Type)\", function () {",
-              "    pm.response.to.have.status(415);",
+              "pm.test(\"Status code is 200\", function () {",
+              "    pm.response.to.have.status(200);",
               "});"
             ],
             "type": "text/javascript"

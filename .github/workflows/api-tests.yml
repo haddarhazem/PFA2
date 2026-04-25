@@ -79,6 +79,10 @@ jobs:
           newman run "postman/collections/PFA2 API - Complete.postman_collection.json" \
             --reporters cli,json \
             --reporter-json-export results.json
+            
+          echo "Running Profile and FCM Endpoints tests..."
+          newman run "postman/collections/Profile_Endpoints.postman_collection.json" \
+            --reporters cli
       
       - name: Upload Test Results
         if: always()

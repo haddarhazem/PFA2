@@ -78,14 +78,17 @@ jobs:
         run: |
           newman run "postman/collections/PFA2 API - Complete.postman_collection.json" \
             --reporters cli,json \
-            --reporter-json-export results.json
+            --reporter-json-export results.json \
+            --export-environment postman_env.json
             
           echo "Running Profile and FCM Endpoints tests..."
           newman run "postman/collections/Profile_Endpoints.postman_collection.json" \
-            --reporters cli
+            --reporters cli \
+            -e postman_env.json
       
       - name: Upload Test Results
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: postman-test-results

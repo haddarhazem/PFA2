@@ -435,7 +435,7 @@ async def change_password(
 # ── GET /me/stats ──
 @router.get(
     "/me/stats",
-    response_model=UserStats,
+    response_model=dict,
     status_code=status.HTTP_200_OK,
     summary="Get current user's statistics",
     responses={
@@ -468,8 +468,23 @@ async def get_user_stats(
         total_invoices = len(docs_list)
         total_expenses = 0.0
 
+        # Initialize status counters
+        status_counts = {
+            "pending": 0,
+            "processing": 0,
+            "completed": 0,
+            "failed": 0,
+            "rejected": 0,
+            "verified": 0
+        }
+
         for doc in docs_list:
             data = doc.to_dict()
+            
+            status = data.get("status", "pending").lower()
+            if status in status_counts:
+                status_counts[status] += 1
+
             # Extract amount from OCR result if available
             if data.get("ocr_result") and isinstance(data.get("ocr_result"), dict):
                 ocr_data = data.get("ocr_result", {})
@@ -487,12 +502,13 @@ async def get_user_stats(
 
         logger.info("📊 Stats retrieved for user: %s", current_user.email)
 
-        return UserStats(
-            total_invoices=total_invoices,
-            total_expenses=total_expenses,
-            account_age_days=account_age_days,
-            last_login=last_login,
-        )
+        return {
+            "total_invoices": total_invoices,
+            "total_expenses": total_expenses,
+            "account_age_days": account_age_days,
+            "last_login": last_login,
+            "status_breakdown": status_counts
+        }
 
     except Exception as e:
         logger.error("❌ Failed to get user stats: %s", str(e))

@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 import 'package:invoice_scanner/core/theme/app_colors.dart';
 import 'package:invoice_scanner/controllers/auth_controller.dart';
 import 'package:invoice_scanner/controllers/user_profile_controller.dart';
+import 'package:invoice_scanner/controllers/profile_controller.dart';
 import 'package:invoice_scanner/models/auth_models.dart';
 import 'dart:async';
 
@@ -20,18 +21,8 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  late TextEditingController _firstNameController;
-  late TextEditingController _lastNameController;
-  bool _isEditingInfo = false;
-  File? _selectedImageFile;
   int _avatarCacheBuster = 0; // Cache buster for avatar refresh
-
-  @override
-  void initState() {
-    super.initState();
-    _firstNameController = TextEditingController();
-    _lastNameController = TextEditingController();
-  }
+  bool _isUploadingAvatar = false;
 
   @override
   void didChangeDependencies() {
@@ -44,15 +35,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   @override
-  void dispose() {
-    _firstNameController.dispose();
-    _lastNameController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
+    final statsAsync = ref.watch(profileStatsProvider);
 
     return authState.when(
       data: (user) {
@@ -60,75 +45,51 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           return const Center(child: Text('User not found'));
         }
 
-        // Initialize controllers with user data when first loaded
-        if (!_isEditingInfo && _firstNameController.text.isEmpty) {
-          _firstNameController.text = user.firstName;
-          _lastNameController.text = user.lastName;
-        }
+        return RefreshIndicator(
+          onRefresh: () async {
+            // ignore: unused_result
+            ref.refresh(profileStatsProvider);
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Container(
+              color: const Color(0xFFFAFAFA),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // --- BEAUTIFUL MODERN HEADER ---
+                  _buildProfileHeader(user),
 
-        return SingleChildScrollView(
-          child: Container(
-            color: const Color(0xFFFAFAFA),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // --- HEADER GRADIENT ---
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [AppColors.primary, AppColors.primaryDark],
-                    ),
+                  const SizedBox(height: 24),
+
+                  // --- OVERVIEW SECTION ---
+                  _buildSectionHeader(
+                    context,
+                    'Overview',
+                    Icons.analytics_outlined,
                   ),
-                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 8),
-                      Text(
-                        'My Profile',
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Manage your account settings',
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodySmall?.copyWith(color: Colors.white70),
-                      ),
-                    ],
-                  ),
-                ),
+                  _buildStatsSection(statsAsync),
 
-                const SizedBox(height: 20),
+                  const SizedBox(height: 24),
 
-                // --- PERSONAL INFO CARD ---
-                _buildPersonalInfoCard(user),
+                  // --- SECURITY SECTION ---
+                  _buildSectionHeader(context, 'Security', Icons.security),
+                  _buildChangePasswordCard(),
 
-                const SizedBox(height: 24),
+                  const SizedBox(height: 20),
 
-                // --- SECURITY SECTION ---
-                _buildSectionHeader(context, 'Security', Icons.security),
-                _buildChangePasswordCard(),
+                  // --- ACCOUNT SECTION ---
+                  _buildSectionHeader(context, 'Account', Icons.person_outline),
+                  _buildDeleteAccountCard(ref, context),
 
-                const SizedBox(height: 20),
+                  const SizedBox(height: 20),
 
-                // --- ACCOUNT SECTION ---
-                _buildSectionHeader(context, 'Account', Icons.person_outline),
-                _buildDeleteAccountCard(ref, context),
+                  // Log Out Button
+                  _buildLogoutButton(ref, context),
 
-                const SizedBox(height: 20),
-
-                // Log Out Button
-                _buildLogoutButton(ref, context),
-
-                const SizedBox(height: 32),
-              ],
+                  const SizedBox(height: 32),
+                ],
+              ),
             ),
           ),
         );
@@ -138,344 +99,275 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _buildPersonalInfoCard(UserResponse user) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // --- AVATAR AND NAME SECTION ---
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_isEditingInfo)
-                  GestureDetector(
-                    onTap: () {
-                      _showAvatarPickerMenu(context);
-                    },
-                    child: Stack(
-                      children: [
-                        Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.3),
-                                blurRadius: 8,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          ),
-                          child: CircleAvatar(
-                            key: ValueKey(
-                              _selectedImageFile?.path ??
-                                  _getFirebaseAvatarUrl(user.id),
-                            ),
-                            radius: 45,
-                            backgroundColor: AppColors.primary,
-                            backgroundImage: _selectedImageFile != null
-                                ? FileImage(_selectedImageFile!)
-                                : NetworkImage(_getFirebaseAvatarUrl(user.id)),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.2),
-                                  blurRadius: 6,
-                                ),
-                              ],
-                            ),
-                            padding: const EdgeInsets.all(6),
-                            child: const Icon(
-                              Icons.camera_alt,
-                              size: 18,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.2),
-                          blurRadius: 8,
-                          spreadRadius: 1,
-                        ),
-                      ],
-                    ),
-                    child: CircleAvatar(
-                      key: ValueKey(_getFirebaseAvatarUrl(user.id)),
-                      radius: 45,
-                      backgroundColor: AppColors.primary,
-                      backgroundImage: NetworkImage(
-                        _getFirebaseAvatarUrl(user.id),
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!_isEditingInfo)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${user.firstName} ${user.lastName}',
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.email_outlined,
-                                  size: 16,
-                                  color: AppColors.textSecondary,
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    user.email,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            if (user.role != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withValues(
-                                    alpha: 0.1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  user.role!.toUpperCase(),
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        )
-                      else
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TextField(
-                              controller: _firstNameController,
-                              decoration: InputDecoration(
-                                labelText: 'First Name',
-                                labelStyle: const TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                isDense: true,
-                                contentPadding: const EdgeInsets.all(12),
-                              ),
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _lastNameController,
-                              decoration: InputDecoration(
-                                labelText: 'Last Name',
-                                labelStyle: const TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                isDense: true,
-                                contentPadding: const EdgeInsets.all(12),
-                              ),
-                              style: const TextStyle(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+  Widget _buildProfileHeader(UserResponse user) {
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.topCenter,
+      children: [
+        // 1. Large Gradient Background
+        Container(
+          width: double.infinity,
+          height: 160,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.primary, AppColors.primaryDark],
             ),
+            borderRadius: const BorderRadius.only(
+              bottomLeft: Radius.circular(32),
+              bottomRight: Radius.circular(32),
+            ),
+          ),
+          // Subtle title at the top
+          child: const SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.only(top: 16.0),
+              child: Text(
+                'Profile',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.1,
+                ),
+              ),
+            ),
+          ),
+        ),
 
-            const SizedBox(height: 20),
+        // 2. Profile Content (Avatar overlapping the gradient)
+        Padding(
+          padding: const EdgeInsets.only(
+            top: 90,
+          ), // Push down to overlap perfectly
+          child: Column(
+            children: [
+              // --- AVATAR ---
+              GestureDetector(
+                onTap: () {
+                  if (!_isUploadingAvatar) _showAvatarPickerMenu(context);
+                },
+                child: Stack(
+                  alignment: Alignment.bottomRight,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: const BoxDecoration(
+                        color: Color(
+                          0xFFFAFAFA,
+                        ), // Seamless match with scaffold background
+                        shape: BoxShape.circle,
+                      ),
+                      child: CircleAvatar(
+                        key: ValueKey(_getFirebaseAvatarUrl(user.id)),
+                        radius: 55,
+                        backgroundColor: AppColors.primary.withValues(
+                          alpha: 0.1,
+                        ),
+                        backgroundImage: NetworkImage(
+                          _getFirebaseAvatarUrl(user.id),
+                        ),
+                        child: _isUploadingAvatar
+                            ? const CircularProgressIndicator(
+                                color: AppColors.primary,
+                              )
+                            : null,
+                      ),
+                    ),
+                    if (!_isUploadingAvatar)
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFFAFAFA),
+                            width: 3,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
 
-            // --- EDIT/SAVE/CANCEL BUTTONS ---
-            if (!_isEditingInfo)
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      _isEditingInfo = true;
-                    });
-                  },
-                  icon: const Icon(Icons.edit),
-                  label: const Text('Edit Information'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+              // --- NAME ---
+              Text(
+                '${user.firstName} ${user.lastName}',
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+
+              // --- EMAIL ---
+              Text(
+                user.email,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // --- ROLE BADGE ---
+              if (user.role != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    user.role!.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
                     ),
                   ),
                 ),
-              )
-            else
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () {
-                        setState(() {
-                          _isEditingInfo = false;
-                          _firstNameController.text = user.firstName;
-                          _lastNameController.text = user.lastName;
-                        });
-                      },
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
+
+              const SizedBox(height: 20),
+
+              // --- EDIT PROFILE BUTTON ---
+              OutlinedButton.icon(
+                onPressed: () => _showEditProfileDialog(user),
+                icon: const Icon(Icons.edit, size: 18),
+                label: const Text('Edit Profile'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary, width: 1.5),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Consumer(
-                      builder: (context, ref, _) {
-                        return ElevatedButton.icon(
-                          onPressed: _isEditingInfo
-                              ? () async {
-                                  try {
-                                    await ref
-                                        .read(authControllerProvider.notifier)
-                                        .updateProfile(
-                                          firstName: _firstNameController.text,
-                                          lastName: _lastNameController.text,
-                                        );
-
-                                    if (_selectedImageFile != null) {
-                                      await ref
-                                          .read(authControllerProvider.notifier)
-                                          .uploadAvatar(
-                                            _selectedImageFile!.path,
-                                          );
-                                    }
-
-                                    if (!context.mounted) return;
-
-                                    imageCache.clear();
-
-                                    setState(() {
-                                      _avatarCacheBuster++;
-                                    });
-
-                                    unawaited(
-                                      ref.refresh(
-                                        authControllerProvider.future,
-                                      ),
-                                    );
-
-                                    if (!context.mounted) return;
-
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Profile updated successfully',
-                                        ),
-                                        backgroundColor: AppColors.success,
-                                      ),
-                                    );
-
-                                    if (!context.mounted) return;
-
-                                    setState(() {
-                                      _isEditingInfo = false;
-                                      _selectedImageFile = null;
-                                    });
-                                  } catch (e) {
-                                    if (!context.mounted) return;
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text('Error: ${e.toString()}'),
-                                        backgroundColor: AppColors.error,
-                                      ),
-                                    );
-                                  }
-                                }
-                              : null,
-                          icon: const Icon(Icons.check),
-                          label: const Text('Save'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 32,
+                    vertical: 12,
                   ),
-                ],
+                  textStyle: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
+                ),
               ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _showEditProfileDialog(UserResponse user) {
+    final firstCtrl = TextEditingController(text: user.firstName);
+    final lastCtrl = TextEditingController(text: user.lastName);
+    bool isSaving = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Text('Edit Profile'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: firstCtrl,
+                decoration: InputDecoration(
+                  labelText: 'First Name',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: lastCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Last Name',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: isSaving ? null : () => Navigator.pop(ctx),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: isSaving
+                  ? null
+                  : () async {
+                      setState(() => isSaving = true);
+                      try {
+                        await ref
+                            .read(authControllerProvider.notifier)
+                            .updateProfile(
+                              firstName: firstCtrl.text,
+                              lastName: lastCtrl.text,
+                            );
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Profile updated successfully'),
+                              backgroundColor: AppColors.success,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          setState(() => isSaving = false);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Error: ${e.toString()}'),
+                              backgroundColor: AppColors.error,
+                            ),
+                          );
+                        }
+                      }
+                    },
+              child: isSaving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Text('Save'),
+            ),
           ],
         ),
       ),
@@ -1536,6 +1428,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       final imageFile = File(image.path);
       final imageBytes = await imageFile.readAsBytes();
 
+      setState(() => _isUploadingAvatar = true);
+
       // Decode and compress image
       final decodedImage = img.decodeImage(imageBytes);
       if (decodedImage == null) {
@@ -1556,15 +1450,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
       await compressedFile.writeAsBytes(compressedBytes);
 
+      // INSTANT UPLOAD
+      await ref
+          .read(authControllerProvider.notifier)
+          .uploadAvatar(compressedFile.path);
+      imageCache.clear();
+
       if (!context.mounted) return;
 
-      // Store the compressed image file for preview and upload
       setState(() {
-        _selectedImageFile = compressedFile;
+        _avatarCacheBuster++;
+        _isUploadingAvatar = false;
       });
+
+      unawaited(ref.refresh(authControllerProvider.future));
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Avatar updated successfully'),
+          backgroundColor: AppColors.success,
+        ),
+      );
     } catch (e) {
       if (!context.mounted) return;
-      // ignore: use_build_context_synchronously
+      setState(() => _isUploadingAvatar = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
       );
@@ -1577,5 +1486,203 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   /// Includes cache buster parameter to force image refresh after upload
   String _getFirebaseAvatarUrl(String userId) {
     return 'https://storage.googleapis.com/$firebaseBucketName.firebasestorage.app/avatars/$userId.jpg?v=$_avatarCacheBuster';
+  }
+
+  Widget _buildStatsSection(AsyncValue<Map<String, dynamic>> statsAsync) {
+    return statsAsync.when(
+      data: (stats) {
+        final breakdown =
+            stats['status_breakdown'] as Map<String, dynamic>? ?? {};
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildMetricCard(
+                      'Total Invoices',
+                      '${stats['total_invoices']}',
+                      Icons.receipt_long,
+                      Colors.blue,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildMetricCard(
+                      'Total Expenses',
+                      '${stats['total_expenses'].toStringAsFixed(2)} TND',
+                      Icons.attach_money,
+                      Colors.green,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Invoice Status Breakdown',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 12,
+                      children: [
+                        _buildStatusBadge(
+                          'Completed',
+                          breakdown['completed'] ?? 0,
+                          AppColors.success,
+                        ),
+                        _buildStatusBadge(
+                          'Verified',
+                          breakdown['verified'] ?? 0,
+                          Colors.blue,
+                        ),
+                        _buildStatusBadge(
+                          'Pending',
+                          breakdown['pending'] ?? 0,
+                          Colors.orange,
+                        ),
+                        _buildStatusBadge(
+                          'Processing',
+                          breakdown['processing'] ?? 0,
+                          Colors.purple,
+                        ),
+                        _buildStatusBadge(
+                          'Rejected',
+                          breakdown['rejected'] ?? 0,
+                          AppColors.error,
+                        ),
+                        _buildStatusBadge(
+                          'Failed',
+                          breakdown['failed'] ?? 0,
+                          Colors.grey,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+      loading: () => const Padding(
+        padding: EdgeInsets.all(32.0),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (err, _) => Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.error.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          'Error loading stats: $err',
+          style: const TextStyle(color: AppColors.error),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetricCard(
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 28),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusBadge(String label, int count, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(radius: 4, backgroundColor: color),
+          const SizedBox(width: 6),
+          Text(
+            '$label: ',
+            style: TextStyle(
+              color: color.withValues(alpha: 0.8),
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            '$count',
+            style: TextStyle(
+              color: color,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

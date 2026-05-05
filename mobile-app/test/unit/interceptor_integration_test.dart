@@ -84,18 +84,29 @@ void main() {
       );
     });
 
-    test('ApiClient validateStatus accepts all HTTP status codes', () {
-      final validator = apiClient.dio.options.validateStatus;
-      expect(validator, isNotNull);
+    test(
+      'ApiClient validateStatus accepts all HTTP status codes except 401',
+      () {
+        final validator = apiClient.dio.options.validateStatus;
+        expect(validator, isNotNull);
 
-      expect(validator(200), true, reason: '200 OK should be valid');
-      expect(validator(201), true, reason: '201 Created should be valid');
-      expect(validator(400), true, reason: '400 Bad Request should be valid');
-      expect(validator(401), true, reason: '401 Unauthorized should be valid');
-      expect(validator(403), true, reason: '403 Forbidden should be valid');
-      expect(validator(404), true, reason: '404 Not Found should be valid');
-      expect(validator(500), true, reason: '500 Server Error should be valid');
-    });
+        expect(validator(200), true, reason: '200 OK should be valid');
+        expect(validator(201), true, reason: '201 Created should be valid');
+        expect(validator(400), true, reason: '400 Bad Request should be valid');
+        expect(
+          validator(401),
+          false,
+          reason: '401 Unauthorized should be treated as an error',
+        );
+        expect(validator(403), true, reason: '403 Forbidden should be valid');
+        expect(validator(404), true, reason: '404 Not Found should be valid');
+        expect(
+          validator(500),
+          true,
+          reason: '500 Server Error should be valid',
+        );
+      },
+    );
 
     test('ApiClient registers both required interceptors', () {
       final interceptors = apiClient.dio.interceptors;

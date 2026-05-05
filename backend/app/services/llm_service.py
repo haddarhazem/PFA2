@@ -1,4 +1,5 @@
 import os
+import time
 from typing import Dict, Any
 from langchain_groq import ChatGroq
 from langchain_core.prompts import PromptTemplate
@@ -45,10 +46,13 @@ class LLMService:
             chain = prompt_template | self.structured_llm
 
             logger.info(f"🧠 Sending {len(markdown_text)} chars to Groq ({settings.LLM_MODEL})...")
+            start_time = time.time()
             result: LLMInvoiceExtraction = chain.invoke({
                 "system_prompt": self.system_prompt,
                 "markdown_text": markdown_text
             })
+            elapsed_time = time.time() - start_time
+            logger.info(f"⏱️ Groq LLM extraction completed in {elapsed_time:.2f} seconds.")
             return result.model_dump(exclude_none=True)
             
         except Exception as e:

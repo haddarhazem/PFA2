@@ -28,6 +28,7 @@ class LLMService:
             model_name=settings.LLM_MODEL,
             temperature=0.0,
             max_retries=2,
+            verbose=True,
         )
 
         # 3. Bind our highly-optimized Pydantic schema to force pure JSON output

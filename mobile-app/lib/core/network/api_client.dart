@@ -79,7 +79,8 @@ class ApiClient {
         // ── VALIDATION ──
         // Accept any status code (we'll handle errors manually in interceptors)
         // This allows us to catch 401, 409, 500, etc. without throwing immediately
-        validateStatus: (status) => true,
+        // Exception: 401 is treated as an error so it safely triggers TokenRefreshInterceptor
+        validateStatus: (status) => status != null && status != 401,
       ),
     );
 

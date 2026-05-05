@@ -32,51 +32,26 @@ class TokenRefreshInterceptor extends Interceptor {
   }) : _onSessionExpiry = onSessionExpiry;
 
   @override
-  Future<void> onResponse(
-    Response response,
-    ResponseInterceptorHandler handler,
-  ) async {
-    // Check if we got a 401 response (token expired)
-    if (response.statusCode == 401) {
-      debugPrint('🔄 Token expired (401), attempting refresh...');
-
-      // Convert the response to a DioException so onError handles it
-      final dioException = DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        type: DioExceptionType.badResponse,
-      );
-
-      return onError(dioException, ErrorInterceptorHandler());
-    }
-
-    return handler.next(response);
-  }
-
-  @override
   Future<void> onError(
     DioException err,
     ErrorInterceptorHandler handler,
   ) async {
-    // Check if the error is 401 Unauthorized (Token Expired)
+    // Check if we got a 401 response (token expired)
     if (err.response?.statusCode == 401) {
       debugPrint('🔄 Handling 401 error, attempting token refresh...');
 
-      // If we're already refreshing, queue this request and wait
       if (_isRefreshing) {
-        debugPrint('⏳ Already refreshing, queueing request...');
         _pendingRequests.add(err);
         return;
       }
 
       final refreshToken = await _tokenStorage.getRefreshToken();
-      debugPrint(
-        '🔑 Retrieved refresh token: ${refreshToken?.substring(0, 10)}...',
-      );
 
-      // If we don't have a refresh token, we can't do anything. Pass the error.
       if (refreshToken == null || refreshToken.isEmpty) {
         debugPrint('❌ No refresh token available');
+        if (err.response != null) {
+          return handler.resolve(err.response!);
+        }
         return handler.next(err);
       }
 
@@ -173,6 +148,9 @@ class TokenRefreshInterceptor extends Interceptor {
       }
     }
     // For any other error (or if refresh failed), pass the error along
+    if (err.response?.statusCode == 401 && err.response != null) {
+      return handler.resolve(err.response!);
+    }
     return handler.next(err);
   }
 }

@@ -21,7 +21,11 @@ void main() async {
   final container = ProviderContainer();
 
   // Initialize the Push Notification Service
-  await container.read(pushNotificationServiceProvider).init();
+  try {
+    await container.read(pushNotificationServiceProvider).init();
+  } catch (e) {
+    debugPrint('⚠️ Non-fatal error during PushNotificationService init: $e');
+  }
 
   runApp(
     UncontrolledProviderScope(container: container, child: const InvoiceApp()),

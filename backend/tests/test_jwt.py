@@ -4,7 +4,7 @@ Unit tests for JWT generation and validation utilities.
 
 import pytest
 from datetime import datetime, timedelta, timezone
-from jose import jwt
+import jwt  # PyJWT
 
 from app.utils.jwt import (
     create_access_token,

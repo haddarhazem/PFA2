@@ -19,7 +19,7 @@ ENV PATH="/opt/venv/bin:$PATH"
 # CPU-only PyTorch: the server has no GPU, and the default wheel
 # pulls several GB of NVIDIA CUDA libraries we never use.
 RUN pip install --upgrade pip \
-    && pip install torch==2.11.0 torchvision==0.26.0 \
+    && pip install torch==2.13.0 torchvision==0.28.0 \
        --index-url https://download.pytorch.org/whl/cpu
 
 COPY requirements.txt .

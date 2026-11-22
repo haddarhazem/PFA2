@@ -9,7 +9,9 @@ JWT token generation and validation utilities.
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from jose import jwt, JWTError, ExpiredSignatureError
+# PyJWT (python-jose was dropped: it has unpatched CVEs and no fixed release)
+import jwt
+from jwt import ExpiredSignatureError, InvalidTokenError
 
 from app.config import settings
 from app.utils.logger import logger
@@ -121,7 +123,7 @@ def decode_token(token: str) -> dict[str, Any]:
     except ExpiredSignatureError:
         logger.debug("🔒 Token expired")
         raise ValueError("Token has expired")
-    except JWTError as e:
+    except InvalidTokenError as e:
         logger.debug("🔒 Invalid token: %s", str(e))
         raise ValueError(f"Invalid token: {str(e)}")
 

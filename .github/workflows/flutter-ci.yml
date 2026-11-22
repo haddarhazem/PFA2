@@ -38,10 +38,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Pin the SDK the project is built with (.metadata revision 67323de).
+      # Unpinned "stable" moved to a release that requires Gradle >= 9.3.1.
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          flutter-version: '3.38.9'
           cache: true
 
       - name: Install dependencies

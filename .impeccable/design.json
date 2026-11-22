@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-22T00:00:00Z",
+  "title": "Design System: Invoice Scanner",
+  "extensions": {
+    "colorMeta": {
+      "door-cobalt": { "role": "primary", "displayName": "Door Cobalt", "canonical": "#1E5AA8", "tonalRamp": ["#172436", "#213C5F", "#26538C", "#2869BE", "#508BD7", "#93B3DC", "#C9D7E8", "#EEF2F6"] },
+      "cobalt-container": { "role": "primary", "displayName": "Cobalt Container", "canonical": "#DCE6F5" },
+      "on-cobalt": { "role": "primary", "displayName": "On Cobalt", "canonical": "#FFFFFF" },
+      "on-cobalt-muted": { "role": "primary", "displayName": "Pale Cobalt", "canonical": "#C9D8EE" },
+      "bougainvillea": { "role": "tertiary", "displayName": "Bougainvillea", "canonical": "#C2185B", "tonalRamp": ["#381523", "#631D38", "#92204D", "#C71F61", "#DF4884", "#E18FAF", "#EAC7D5", "#F7EEF1"] },
+      "verified-green": { "role": "tertiary", "displayName": "Verified Green", "canonical": "#2E7D4F", "tonalRamp": ["#1C3025", "#2B543C", "#377B54", "#41A56B", "#67C18D", "#9FD0B4", "#CFE3D7", "#F0F5F2"] },
+      "whitewash": { "role": "neutral", "displayName": "Whitewash", "canonical": "#F7F8F9", "tonalRamp": ["#232629", "#394046", "#4F5964", "#637382", "#8694A2", "#B0B8BF", "#D6D9DC", "#F1F2F3"] },
+      "paper": { "role": "neutral", "displayName": "Paper", "canonical": "#FFFFFF" },
+      "whitewash-sunk": { "role": "neutral", "displayName": "Sunk Whitewash", "canonical": "#EEF1F4" },
+      "black-iron": { "role": "neutral", "displayName": "Black Iron", "canonical": "#101820", "tonalRamp": ["#1F262E", "#31404F", "#415972", "#4F7397", "#7494B4", "#A6B8C9", "#D1D9E0", "#F0F2F4"] },
+      "iron-muted": { "role": "neutral", "displayName": "Iron Muted", "canonical": "#55606E" },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#E1E5EA" },
+      "stud-empty": { "role": "neutral", "displayName": "Stud Empty", "canonical": "#C5CCD5" },
+      "outline": { "role": "neutral", "displayName": "Outline", "canonical": "#B4BEC9" },
+      "night-cobalt": { "role": "neutral", "displayName": "Night Cobalt (dark ground)", "canonical": "#0F2D57", "tonalRamp": ["#172436", "#203A5F", "#26518D", "#2766BF", "#5089D8", "#93B1DD", "#C9D6E8", "#EEF2F6"] },
+      "night-surface": { "role": "neutral", "displayName": "Night Paper", "canonical": "#163A6B" },
+      "night-sunk": { "role": "neutral", "displayName": "Night Sunk", "canonical": "#1B4377" },
+      "night-ink": { "role": "neutral", "displayName": "Night Ink (light iron)", "canonical": "#E8EDF3" },
+      "night-ink-muted": { "role": "neutral", "displayName": "Night Ink Muted", "canonical": "#A9B8CC" },
+      "night-hairline": { "role": "neutral", "displayName": "Night Hairline", "canonical": "#2A4F82" },
+      "night-cobalt-text": { "role": "primary", "displayName": "Night Cobalt Text", "canonical": "#A4C4EE" },
+      "night-cobalt-container": { "role": "primary", "displayName": "Night Cobalt Container", "canonical": "#2A5A9A" },
+      "night-stud-empty": { "role": "neutral", "displayName": "Night Stud Empty", "canonical": "#4A6A96" },
+      "night-bougainvillea": { "role": "tertiary", "displayName": "Night Bougainvillea", "canonical": "#F48FB1" },
+      "night-verified": { "role": "tertiary", "displayName": "Night Verified", "canonical": "#6CC08F" },
+      "night-outline": { "role": "neutral", "displayName": "Night Outline", "canonical": "#5A7BA8" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Money only: the month total and the invoice total on the cobalt band, tabular figures." },
+      "headline": { "displayName": "Headline", "purpose": "\"Invoice Scanner\" on the auth band." },
+      "title": { "displayName": "Title", "purpose": "App bar and dialog titles." },
+      "title-small": { "displayName": "Title Small", "purpose": "Vendor names, row amounts, section headings, stage label in the band, product name on the dashboard band." },
+      "body-large": { "displayName": "Body Large", "purpose": "Greeting, auth subtitle, list labels." },
+      "body": { "displayName": "Body", "purpose": "Hints, notes, dialog content." },
+      "body-small": { "displayName": "Body Small", "purpose": "Dates, stage in rows, secondary lines; iron-muted." },
+      "label": { "displayName": "Label", "purpose": "Chips, text buttons, navigation labels." },
+      "button": { "displayName": "Button", "purpose": "Filled, outlined and FAB labels." }
+    },
+    "shadows": [
+      { "name": "fab", "value": "Material elevation 2 (4 when pressed)", "purpose": "The single floating action only. Everything else is elevation 0." }
+    ],
+    "motion": [
+      { "name": "press", "value": "scale 0.97, 120ms down / 200ms up, cubic-bezier(0.215, 0.61, 0.355, 1)", "purpose": "Pressable wrapper on the FAB and the pinned action; disabled under reduced motion." },
+      { "name": "stud-change", "value": "220ms cubic-bezier(0.215, 0.61, 0.355, 1)", "purpose": "A stud changing fill or colour." },
+      { "name": "stud-pulse", "value": "opacity 0.2 to 0.9, 1100ms ease-in-out, repeat reverse", "purpose": "The stud in progress while queued or reading; rests at 0.5 under reduced motion." }
+    ],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Filled door cobalt, 52px, used for the one next step (Verify invoice, Export TEIF XML, Sign in).",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z\"/></svg>Verify invoice</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 24px; background: #1E5AA8; color: #FFFFFF; border: none; border-radius: 12px; font: 600 16px/1 Roboto, sans-serif; letter-spacing: 0.1px; cursor: pointer; transition: transform 120ms cubic-bezier(0.215,0.61,0.355,1), background 150ms; } .ds-btn-primary:hover { background: #26538C; } .ds-btn-primary:focus-visible { outline: 2px solid #1E5AA8; outline-offset: 2px; } .ds-btn-primary:active { transform: scale(0.97); }"
+    },
+    {
+      "name": "Outlined Button",
+      "kind": "button",
+      "refersTo": "button-outlined",
+      "description": "Secondary action: paper with a hairline border and cobalt label.",
+      "html": "<button class=\"ds-btn-outlined\">Continue with Google</button>",
+      "css": ".ds-btn-outlined { min-height: 52px; padding: 0 24px; background: #FFFFFF; color: #1E5AA8; border: 1px solid #E1E5EA; border-radius: 12px; font: 600 16px/1 Roboto, sans-serif; cursor: pointer; transition: background 150ms; } .ds-btn-outlined:hover { background: #EEF1F4; } .ds-btn-outlined:focus-visible { outline: 2px solid #1E5AA8; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Filled paper, hairline outline, 2dp cobalt on focus, bougainvillea on error.",
+      "html": "<label class=\"ds-field\"><span>Email</span><input class=\"ds-input\" placeholder=\"you@company.tn\"></label>",
+      "css": ".ds-field { display: grid; gap: 6px; font: 400 14px Roboto, sans-serif; color: #55606E; } .ds-input { padding: 16px; background: #FFFFFF; color: #101820; border: 1px solid #E1E5EA; border-radius: 12px; font: 400 16px Roboto, sans-serif; } .ds-input:hover { border-color: #B4BEC9; } .ds-input:focus-visible { outline: none; border: 2px solid #1E5AA8; padding: 15px; }"
+    },
+    {
+      "name": "Cobalt Band with Filter Chips",
+      "kind": "custom",
+      "refersTo": "band",
+      "description": "The dashboard's door: product name, greeting, tabular total, count line and band chips.",
+      "html": "<section class=\"ds-band\"><div class=\"ds-band-name\">Invoice Scanner</div><div class=\"ds-band-hello\">Hello, Sami</div><div class=\"ds-band-total\">2 912,947<span>TND</span></div><div class=\"ds-band-count\">November uploads · 4 read</div><div class=\"ds-band-chips\"><button class=\"ds-band-chip ds-sel\">All <b>6</b></button><button class=\"ds-band-chip\">To review <b>2</b></button><button class=\"ds-band-chip\">Verified <b>2</b></button></div></section>",
+      "css": ".ds-band { background: #1E5AA8; color: #FFFFFF; padding: 16px 20px 20px; font-family: Roboto, sans-serif; } .ds-band-name { font: 600 16px/1.5 Roboto, sans-serif; margin-bottom: 24px; } .ds-band-hello { font-size: 16px; color: #C9D8EE; } .ds-band-total { font: 600 36px/1.22 Roboto, sans-serif; letter-spacing: -1px; font-variant-numeric: tabular-nums; } .ds-band-total span { font: 600 16px Roboto, sans-serif; color: #C9D8EE; margin-left: 8px; letter-spacing: 0; } .ds-band-count { font-size: 14px; color: #C9D8EE; margin: 4px 0 20px; } .ds-band-chips { display: flex; gap: 8px; } .ds-band-chip { min-height: 40px; padding: 0 14px; border-radius: 9999px; background: transparent; color: #FFFFFF; border: 1px solid rgba(201,216,238,0.55); font: 600 14px Roboto, sans-serif; cursor: pointer; } .ds-band-chip b { font-weight: 600; opacity: 0.75; margin-left: 6px; font-variant-numeric: tabular-nums; } .ds-band-chip:hover { background: rgba(255,255,255,0.08); } .ds-band-chip:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; } .ds-band-chip.ds-sel { background: #FFFFFF; color: #1E5AA8; border-color: #FFFFFF; }"
+    },
+    {
+      "name": "Invoice Row with Stud Row",
+      "kind": "custom",
+      "refersTo": "invoice-row",
+      "description": "Edge-to-edge row: file tile, vendor, date and stage word, right-aligned tabular amount over three iron studs.",
+      "html": "<div class=\"ds-row\"><div class=\"ds-tile\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#55606E\" stroke-width=\"1.8\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"m7 16 3-4 3 3 2-2 2 3\"/></svg></div><div class=\"ds-row-main\"><div class=\"ds-row-title\">Librairie El Manar</div><div class=\"ds-row-meta\">21 Nov · <b>To review</b></div></div><div class=\"ds-row-end\"><div class=\"ds-row-amt\">712,614</div><div class=\"ds-studs\"><i></i><i></i><i class=\"ds-empty\"></i></div></div></div>",
+      "css": ".ds-row { display: flex; align-items: center; gap: 16px; padding: 14px 20px; background: #F7F8F9; border-bottom: 1px solid #E1E5EA; font-family: Roboto, sans-serif; cursor: pointer; } .ds-row:hover { background: #EEF1F4; } .ds-row:focus-visible { outline: 2px solid #1E5AA8; outline-offset: -2px; } .ds-tile { width: 44px; height: 44px; border-radius: 10px; background: #EEF1F4; display: grid; place-items: center; } .ds-row-main { flex: 1; } .ds-row-title { font: 600 16px/1.5 Roboto, sans-serif; color: #101820; } .ds-row-meta { font-size: 12px; color: #55606E; margin-top: 4px; } .ds-row-meta b { color: #C2185B; font-weight: 600; } .ds-row-end { text-align: right; } .ds-row-amt { font: 600 16px Roboto, sans-serif; color: #101820; font-variant-numeric: tabular-nums; } .ds-studs { display: inline-flex; gap: 6px; margin-top: 10px; } .ds-studs i { width: 8px; height: 8px; border-radius: 50%; background: #101820; transition: background 220ms cubic-bezier(0.215,0.61,0.355,1); } .ds-studs i.ds-empty { background: #C5CCD5; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat paper card with a hairline, 12px corners; rows inside divided by hairlines.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-row\"><span>Vendor</span><b>STEG</b></div><div class=\"ds-card-row\"><span>Invoice date</span><b>19 Nov 2026</b></div></div>",
+      "css": ".ds-card { background: #FFFFFF; border: 1px solid #E1E5EA; border-radius: 12px; padding: 0 16px; font-family: Roboto, sans-serif; } .ds-card-row { display: flex; justify-content: space-between; padding: 16px 0; border-bottom: 1px solid #E1E5EA; font-size: 16px; } .ds-card-row:last-child { border-bottom: none; } .ds-card-row span { color: #55606E; } .ds-card-row b { color: #101820; font-weight: 600; }"
+    },
+    {
+      "name": "Navigation Bar",
+      "kind": "nav",
+      "refersTo": "navigation-bar",
+      "description": "Material 3 bottom bar, 72px, cobalt-container pill on the selected destination.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-on\"><span class=\"ds-pill\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M19.5 3.5 18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2v14H3v3c0 1.66 1.34 3 3 3h12c1.66 0 3-1.34 3-3V2zM15 20H6c-.55 0-1-.45-1-1v-1h10zm4-1c0 .55-.45 1-1 1s-1-.45-1-1v-3H8V5h11z\"/></svg></span>Invoices</a><a class=\"ds-nav-item\"><span class=\"ds-pill\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4m0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4\"/></svg></span>Profile</a></nav>",
+      "css": ".ds-nav { display: flex; height: 72px; background: #FFFFFF; font-family: Roboto, sans-serif; } .ds-nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: 600 12px Roboto, sans-serif; color: #101820; cursor: pointer; } .ds-pill { width: 64px; height: 32px; border-radius: 9999px; display: grid; place-items: center; color: #55606E; transition: background 200ms; } .ds-nav-item:hover .ds-pill { background: #EEF1F4; } .ds-nav-item:focus-visible { outline: 2px solid #1E5AA8; } .ds-nav-item.ds-on .ds-pill { background: #DCE6F5; color: #0F2D57; }"
+    },
+    {
+      "name": "Add Invoice FAB",
+      "kind": "button",
+      "refersTo": "fab-add-invoice",
+      "description": "The single floating action; opens the camera / photo / file sheet. The only lifted element.",
+      "html": "<button class=\"ds-fab\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><path d=\"M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3\"/><rect x=\"7\" y=\"6\" width=\"10\" height=\"12\" rx=\"1\"/><path d=\"M9.5 10h5M9.5 13h5\"/></svg>Add invoice</button>",
+      "css": ".ds-fab { display: inline-flex; align-items: center; gap: 12px; height: 56px; padding: 0 20px; background: #1E5AA8; color: #FFFFFF; border: none; border-radius: 16px; font: 600 16px Roboto, sans-serif; box-shadow: 0 1px 2px rgba(0,0,0,0.3), 0 2px 6px 2px rgba(0,0,0,0.15); cursor: pointer; transition: transform 120ms cubic-bezier(0.215,0.61,0.355,1), box-shadow 150ms; } .ds-fab:hover { box-shadow: 0 2px 3px rgba(0,0,0,0.3), 0 6px 10px 4px rgba(0,0,0,0.15); } .ds-fab:focus-visible { outline: 2px solid #0F2D57; outline-offset: 2px; } .ds-fab:active { transform: scale(0.97); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Bab Sidi Bou",
+    "overview": "The app is a Sidi Bou Said doorway. The paperwork sits on calm whitewash. Cobalt door paint owns the top of every primary screen: the dashboard, invoice details, profile and the sign-in screens all open under a solid cobalt band. That band holds what matters on the screen: the product name, the month's total, the invoice's status and total, or the owner's identity. Below it, everything is flat whitewash and white paper separated by 1dp hairlines. Nothing floats, nothing glows, and there are no gradients or glass.\n\nThe signature is the iron stud. A door's row of black iron studs becomes each invoice's progress: three studs for uploaded, read and verified, filled as the invoice moves through the pipeline. The studs end every invoice row, sit inside the details band, label the profile's status breakdown, and follow \"Invoice Scanner\" on the auth screens as the app's mark. Bougainvillea is the only warm colour. It means \"needs you\" (to review, couldn't read, rejected, destructive) and nothing else.\n\nDensity is calm and one-handed: 20px gutters, generous 52px buttons, and the one next step pinned above the system bar. Every component is standard Material 3. The world supplies palette, type weight, the band and the studs. It does not supply custom controls.",
+    "keyCharacteristics": [
+      "A solid cobalt band opens each primary screen; whitewash below.",
+      "Flat surfaces, 1dp hairlines, 12px radius, no gradients, no glass.",
+      "Three iron studs carry pipeline progress everywhere an invoice's status appears.",
+      "Bougainvillea reserved for \"needs you\"; verified green for done.",
+      "Amounts in tabular figures, Tunisian format (`1 984,933`, three decimals, comma, thin-space thousands).",
+      "Dark mode is night cobalt, not slate."
+    ],
+    "rules": [
+      { "name": "The Door Rule", "body": "Cobalt owns the top region of a primary screen as a solid band and is otherwise used only for the primary action, links and focus. It never appears as a tint wash, a gradient, or a card fill.", "section": "colors" },
+      { "name": "The Bougainvillea Rule", "body": "Bougainvillea means \"the owner must act\". If nothing needs the owner, it is absent from the screen.", "section": "colors" },
+      { "name": "The Iron-on-Cobalt Rule", "body": "Studs drawn inside the cobalt band are black iron (#101820) in both modes; unreached studs there are white at 35% opacity, and a failure is a white ring.", "section": "colors" },
+      { "name": "The Tabular Money Rule", "body": "Every amount and count uses tabular figures and `formatAmount`: three decimals, a comma separator, thin-space thousands, and a dash when there is no amount. Never show raw API numbers.", "section": "typography" },
+      { "name": "The Sentence Case Rule", "body": "Labels, section headings and stage names are sentence case in the owner's words (\"To review\", \"Couldn't read\"), never the API's words.", "section": "typography" },
+      { "name": "The Hairline Rule", "body": "Separate things with a 1dp hairline or a tonal step, never with a shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do open every primary screen with a solid door-cobalt band that holds that screen's most important fact.",
+      "Do show an invoice's status as the three-stud row plus its owner-language stage label from `InvoiceStage`.",
+      "Do read colours through `AppPalette.of(context)` so light and night cobalt both resolve; use bougainvillea only via `stage.color` or for errors and destructive actions.",
+      "Do format every amount with `formatAmount` and tabular figures, with the currency in a quieter style after it.",
+      "Do keep components standard Material 3 and keep surfaces flat: 1dp hairlines, 12px corners, zero elevation.",
+      "Do pin the one next step full-width above the system bar and wrap primary controls in `Pressable`."
+    ],
+    "donts": [
+      "Don't use bougainvillea for decoration, branding or emphasis; it only means \"needs you\".",
+      "Don't add gradients, glass, blur, or drop shadows to cards and containers.",
+      "Don't use pastel status pills or a white card grid with one blue accent; status lives in the studs and the coloured stage word.",
+      "Don't let dark mode drift to grey or slate; its ground is night cobalt.",
+      "Don't show raw exception text or API status words; use plain recovery copy.",
+      "Don't reach for `AppColors` in new code; it holds light-only legacy values."
+    ]
+  }
+}

@@ -65,8 +65,8 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
           // ============================================
           Container(
             padding: const EdgeInsets.all(24),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: AppPalette.of(context).surface,
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
             child: SafeArea(
@@ -80,8 +80,10 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                           : () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        side: const BorderSide(color: AppColors.error),
-                        foregroundColor: AppColors.error,
+                        side: BorderSide(
+                          color: AppPalette.of(context).attention,
+                        ),
+                        foregroundColor: AppPalette.of(context).attention,
                       ),
                       child: const Text('Cancel'),
                     ),
@@ -95,8 +97,6 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
                     child: ElevatedButton(
                       onPressed: _isProcessing ? null : _handleProcessInvoice,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
                       child: _isProcessing
@@ -144,13 +144,13 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
           width: 100,
           height: 100,
           decoration: BoxDecoration(
-            color: AppColors.error.withValues(alpha: .1),
+            color: AppPalette.of(context).attention.withValues(alpha: .1),
             borderRadius: BorderRadius.circular(20),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.picture_as_pdf,
             size: 50,
-            color: AppColors.error,
+            color: AppPalette.of(context).attention,
           ),
         ),
         const SizedBox(height: 16),
@@ -194,20 +194,14 @@ class _InvoicePreviewScreenState extends State<InvoicePreviewScreen> {
         Navigator.pop(context);
 
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Invoice processed successfully!'),
-            backgroundColor: AppColors.success,
-          ),
+          const SnackBar(content: Text('Invoice processed successfully!')),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Processing failed: $e'),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Processing failed: $e')));
       }
     } finally {
       if (mounted) {

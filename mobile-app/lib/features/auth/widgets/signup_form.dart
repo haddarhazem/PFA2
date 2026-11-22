@@ -121,10 +121,7 @@ class _SignupFormState extends ConsumerState<SignupForm> {
     // Check terms and conditions first
     if (!_agreeToTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please accept the terms and conditions'),
-          backgroundColor: AppColors.error,
-        ),
+        const SnackBar(content: Text('Please accept the terms and conditions')),
       );
       return;
     }
@@ -205,7 +202,6 @@ class _SignupFormState extends ConsumerState<SignupForm> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(displayMessage),
-              backgroundColor: AppColors.error,
               duration: const Duration(seconds: 3),
             ),
           );
@@ -240,7 +236,6 @@ class _SignupFormState extends ConsumerState<SignupForm> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(displayMessage),
-                  backgroundColor: AppColors.error,
                   duration: const Duration(seconds: 3),
                 ),
               );
@@ -261,18 +256,30 @@ class _SignupFormState extends ConsumerState<SignupForm> {
           if (_errorMessage != null)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.error.withOpacity(0.1),
-                border: Border.all(color: AppColors.error),
-                borderRadius: BorderRadius.circular(8),
+                color: AppPalette.of(context).attention.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(
-                _errorMessage!,
-                style: const TextStyle(
-                  color: AppColors.error,
-                  fontWeight: FontWeight.w500,
-                ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 20,
+                    color: AppPalette.of(context).attention,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _errorMessage!,
+                      style: TextStyle(
+                        color: AppPalette.of(context).attention,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           if (_errorMessage != null) const SizedBox(height: 16),
@@ -286,10 +293,9 @@ class _SignupFormState extends ConsumerState<SignupForm> {
             textInputAction: TextInputAction.next,
             enabled: !isLoading,
             textCapitalization: TextCapitalization.words,
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             decoration: const InputDecoration(
-              labelText: 'First Name',
+              labelText: 'First name',
               prefixIcon: Icon(Icons.person_outline),
             ),
 
@@ -307,10 +313,9 @@ class _SignupFormState extends ConsumerState<SignupForm> {
             textInputAction: TextInputAction.next,
             enabled: !isLoading,
             textCapitalization: TextCapitalization.words,
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             decoration: const InputDecoration(
-              labelText: 'Last Name',
+              labelText: 'Last name',
               prefixIcon: Icon(Icons.person_outline),
             ),
 
@@ -327,7 +332,6 @@ class _SignupFormState extends ConsumerState<SignupForm> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             enabled: !isLoading,
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             decoration: const InputDecoration(
               labelText: 'Email',
@@ -348,7 +352,6 @@ class _SignupFormState extends ConsumerState<SignupForm> {
             obscureText: _obscurePassword,
             textInputAction: TextInputAction.next,
             enabled: !isLoading,
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             decoration: InputDecoration(
               labelText: 'Password',
@@ -357,7 +360,6 @@ class _SignupFormState extends ConsumerState<SignupForm> {
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                  color: AppColors.textSecondary,
                 ),
                 onPressed: () {
                   setState(() => _obscurePassword = !_obscurePassword);
@@ -378,12 +380,11 @@ class _SignupFormState extends ConsumerState<SignupForm> {
             obscureText: _obscureConfirmPassword,
             textInputAction: TextInputAction.done,
             enabled: !isLoading,
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             onFieldSubmitted: (_) => _handleSignup(),
 
             decoration: InputDecoration(
-              labelText: 'Confirm Password',
+              labelText: 'Confirm password',
               hintText: 'Re-enter your password',
               prefixIcon: const Icon(Icons.lock_outline),
               suffixIcon: IconButton(
@@ -391,7 +392,6 @@ class _SignupFormState extends ConsumerState<SignupForm> {
                   _obscureConfirmPassword
                       ? Icons.visibility_off
                       : Icons.visibility,
-                  color: AppColors.textSecondary,
                 ),
                 onPressed: () {
                   setState(
@@ -418,7 +418,6 @@ class _SignupFormState extends ConsumerState<SignupForm> {
                     : (value) {
                         setState(() => _agreeToTerms = value ?? false);
                       },
-                activeColor: AppColors.primary,
               ),
               Expanded(
                 child: GestureDetector(
@@ -427,20 +426,14 @@ class _SignupFormState extends ConsumerState<SignupForm> {
                       : () {
                           setState(() => _agreeToTerms = !_agreeToTerms);
                         },
-                  child: RichText(
-                    text: TextSpan(
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 14,
-                      ),
+                  child: Text.rich(
+                    TextSpan(
+                      style: const TextStyle(fontSize: 14),
                       children: [
                         const TextSpan(text: 'I agree to the '),
                         TextSpan(
                           text: 'Terms and Conditions',
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ],
                     ),
@@ -470,67 +463,7 @@ class _SignupFormState extends ConsumerState<SignupForm> {
                         strokeWidth: 2.5,
                       ),
                     )
-                  : const Text('Sign Up'),
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          // ============================================
-          // DIVIDER
-          // ============================================
-          Row(
-            children: [
-              const Expanded(child: Divider(color: AppColors.border)),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'OR',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              const Expanded(child: Divider(color: AppColors.border)),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-
-          // ============================================
-          // SOCIAL SIGN UP
-          // ============================================
-          SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: OutlinedButton.icon(
-              onPressed: isLoading
-                  ? null
-                  : () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Google Sign-Up coming soon!'),
-                        ),
-                      );
-                    },
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(
-                Icons.g_mobiledata,
-                color: AppColors.textPrimary,
-              ),
-              label: const Text(
-                'Sign up with Google',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+                  : const Text('Create account'),
             ),
           ),
         ],

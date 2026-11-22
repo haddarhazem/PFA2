@@ -44,7 +44,7 @@ void main() {
       expect(find.byType(OutlinedButton), findsOneWidget);
 
       // Should have action button labels
-      expect(find.text('Verify & Save'), findsOneWidget);
+      expect(find.text('Save and verify'), findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
     });
 

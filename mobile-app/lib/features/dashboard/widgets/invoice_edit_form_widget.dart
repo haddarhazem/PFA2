@@ -324,11 +324,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              '✓ Invoice verified & saved successfully',
-              style: TextStyle(color: Colors.white),
-            ),
-            backgroundColor: AppColors.success,
+            content: Text('Invoice saved and verified'),
             duration: Duration(seconds: 2),
           ),
         );
@@ -345,7 +341,6 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(_errorMessage ?? 'Failed to update invoice'),
-            backgroundColor: AppColors.error,
             duration: const Duration(seconds: 3),
           ),
         );
@@ -371,7 +366,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
           TextFormField(
             controller: _vendorController,
             validator: _validateVendor,
-            style: const TextStyle(color: AppColors.textPrimary),
+            style: TextStyle(color: AppPalette.of(context).ink),
             decoration: InputDecoration(
               labelText: 'Vendor Name',
               prefixIcon: const Icon(Icons.business),
@@ -397,7 +392,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
           TextFormField(
             controller: _totalAmountController,
             validator: _validateAmount,
-            style: const TextStyle(color: AppColors.textPrimary),
+            style: TextStyle(color: AppPalette.of(context).ink),
             decoration: InputDecoration(
               labelText: 'Total Amount',
               prefixIcon: const Icon(Icons.attach_money),
@@ -420,7 +415,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
           TextFormField(
             controller: _buyerController,
             validator: _validateBuyer,
-            style: const TextStyle(color: AppColors.textPrimary),
+            style: TextStyle(color: AppPalette.of(context).ink),
             decoration: InputDecoration(
               labelText: 'Buyer Name',
               prefixIcon: const Icon(Icons.person),
@@ -439,7 +434,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
           TextFormField(
             controller: _matriculeFiscalController,
             validator: _validateMatriculeFiscal,
-            style: const TextStyle(color: AppColors.textPrimary),
+            style: TextStyle(color: AppPalette.of(context).ink),
             decoration: InputDecoration(
               labelText: 'Matricule Fiscal (Optional)',
               hintText: 'e.g., 1234567890',
@@ -459,7 +454,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
           TextFormField(
             controller: _tvaAmountController,
             validator: _validateOptionalAmount,
-            style: const TextStyle(color: AppColors.textPrimary),
+            style: TextStyle(color: AppPalette.of(context).ink),
             decoration: InputDecoration(
               labelText: 'TVA Amount',
               prefixIcon: const Icon(Icons.percent),
@@ -484,12 +479,12 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 "Line Items",
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+                  color: AppPalette.of(context).ink,
                 ),
               ),
               TextButton.icon(
@@ -521,7 +516,7 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
-                side: BorderSide(color: Colors.grey.shade300),
+                side: BorderSide(color: AppPalette.of(context).inkMuted),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -543,9 +538,9 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.delete_outline,
-                            color: AppColors.error,
+                            color: AppPalette.of(context).attention,
                           ),
                           onPressed: () {
                             setState(() {
@@ -668,23 +663,23 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: AppColors.error.withValues(alpha: 0.1),
+                color: AppPalette.of(context).attention.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.error),
+                border: Border.all(color: AppPalette.of(context).attention),
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline,
-                    color: AppColors.error,
+                    color: AppPalette.of(context).attention,
                     size: 20,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       _errorMessage!,
-                      style: const TextStyle(
-                        color: AppColors.error,
+                      style: TextStyle(
+                        color: AppPalette.of(context).attention,
                         fontSize: 14,
                       ),
                     ),
@@ -725,10 +720,8 @@ class _InvoiceEditFormWidgetState extends ConsumerState<InvoiceEditFormWidget> {
                         ),
                       )
                     : const Icon(Icons.verified),
-                label: Text(_isLoading ? 'Verifying...' : 'Verify & Save'),
+                label: Text(_isLoading ? 'Saving…' : 'Save and verify'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.success,
-                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 24,
                     vertical: 12,
@@ -941,7 +934,9 @@ class _SegmentedDateInputState extends State<SegmentedDateInput> {
         onChanged: onChanged,
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: hasError ? AppColors.error : AppColors.textPrimary,
+          color: hasError
+              ? AppPalette.of(context).attention
+              : AppPalette.of(context).ink,
           fontSize: 16,
           letterSpacing: 2,
         ),
@@ -951,7 +946,10 @@ class _SegmentedDateInputState extends State<SegmentedDateInput> {
           border: InputBorder.none,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 2),
-          hintStyle: TextStyle(color: Colors.grey.shade400, letterSpacing: 2),
+          hintStyle: TextStyle(
+            color: AppPalette.of(context).inkMuted,
+            letterSpacing: 2,
+          ),
         ),
       ),
     );
@@ -974,10 +972,10 @@ class _SegmentedDateInputState extends State<SegmentedDateInput> {
             if (val.length == 4) _monthFocus.requestFocus(); // Auto-advance
           },
         ),
-        const Text(
+        Text(
           ' - ',
           style: TextStyle(
-            color: Colors.grey,
+            color: AppPalette.of(context).inkMuted,
             fontSize: 16,
             fontWeight: FontWeight.bold,
           ),
@@ -994,10 +992,10 @@ class _SegmentedDateInputState extends State<SegmentedDateInput> {
             if (val.length == 2) _dayFocus.requestFocus(); // Auto-advance
           },
         ),
-        const Text(
+        Text(
           ' - ',
           style: TextStyle(
-            color: Colors.grey,
+            color: AppPalette.of(context).inkMuted,
             fontSize: 16,
             fontWeight: FontWeight.bold,
           ),

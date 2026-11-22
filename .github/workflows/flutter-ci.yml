@@ -30,10 +30,34 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # The debug APK build (NDK + Gradle caches) exhausts the runner's disk.
+      # Remove preinstalled toolchains this job never uses; keep the Android SDK.
+      - name: Free Disk Space (Ubuntu)
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+
+      # Pin the JDK: runner images now default to Java 25, which Gradle 8.14
+      # (android/gradle/wrapper) cannot run, so the APK build failed at random.
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Pin the SDK the project is built with (.metadata revision 67323de).
+      # Unpinned "stable" moved to a release that requires Gradle >= 9.3.1.
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          flutter-version: '3.38.9'
           cache: true
 
       - name: Install dependencies

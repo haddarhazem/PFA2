@@ -1,0 +1,60 @@
+#cloud-config
+# First-boot bootstrap of the PFA2 application server.
+# After this, GitHub Actions CD only needs SSH access as ${deploy_user}.
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - ca-certificates
+  - curl
+  - nginx
+  - certbot
+  - python3-certbot-nginx
+  - fail2ban
+  - unattended-upgrades
+
+users:
+  - name: ${deploy_user}
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+write_files:
+  # SSH hardening: keys only, no root login
+  - path: /etc/ssh/sshd_config.d/99-hardening.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      MaxAuthTries 3
+
+  # Automatic security updates
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+runcmd:
+  # Swap: Docling/OCR model loading can spike memory
+  - fallocate -l ${swap_size_gb}G /swapfile
+  - chmod 600 /swapfile
+  - mkswap /swapfile
+  - swapon /swapfile
+  - echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+  # Docker Engine + Compose plugin (official convenience script)
+  - curl -fsSL https://get.docker.com | sh
+  - usermod -aG docker ${deploy_user}
+  - systemctl enable --now docker
+
+  # Application directory used by the CD pipeline
+  - mkdir -p /opt/pfa2/credentials
+  - chown -R ${deploy_user}:${deploy_user} /opt/pfa2
+  - chmod 700 /opt/pfa2/credentials
+
+  - systemctl enable --now fail2ban nginx
+  - systemctl restart ssh

@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
+from prometheus_fastapi_instrumentator import Instrumentator
 import os
 
 from app.config import settings
@@ -90,6 +91,13 @@ app.add_middleware(
 app.include_router(auth_router, prefix="/api/v1/auth", tags=["Auth"])
 app.include_router(invoices.router, prefix="/api/v1")
 app.include_router(health.router)
+
+# ── Prometheus Metrics ──
+# Request count, latency and status codes per endpoint, exposed at GET /metrics.
+# /metrics is scraped over the internal Docker network and blocked in NGINX.
+Instrumentator(
+    excluded_handlers=["/metrics", "/api/v1/health"],
+).instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
 # ── Serve Static Files ──
 # Create static directory if it doesn't exist

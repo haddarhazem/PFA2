@@ -6,6 +6,7 @@ from langchain_core.prompts import PromptTemplate
 from app.config import settings
 from app.schemas.llm import LLMInvoiceExtraction
 from app.utils.logger import logger
+from app.utils.metrics import LLM_EXTRACTION_SECONDS
 
 class LLMService:
     """
@@ -52,6 +53,7 @@ class LLMService:
                 "markdown_text": markdown_text
             })
             elapsed_time = time.time() - start_time
+            LLM_EXTRACTION_SECONDS.observe(elapsed_time)
             logger.info(f"⏱️ Groq LLM extraction completed in {elapsed_time:.2f} seconds.")
             return result.model_dump(exclude_none=True)
             

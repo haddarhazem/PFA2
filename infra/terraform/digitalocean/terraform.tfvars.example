@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars (git-ignored) and adjust.
+# The API token is NOT set here: export it instead
+#   PowerShell: $env:TF_VAR_do_token = "dop_v1_..."
+#   bash:       export TF_VAR_do_token="dop_v1_..."
+
+region              = "fra1"
+droplet_size        = "s-2vcpu-4gb"
+ssh_public_key_path = "~/.ssh/pfa2_deploy.pub"
+
+# Your public IP for SSH access. GitHub Actions runners use changing IPs,
+# so CD over SSH needs either a wider range or a self-hosted/tailscale runner.
+admin_ssh_cidrs = ["203.0.113.10/32"]
+
+manage_dns  = true
+domain_name = "invoicesapp.software"

@@ -1,0 +1,5 @@
+# Server-only files: never commit
+.env
+secrets/
+credentials/
+.deployed_tag

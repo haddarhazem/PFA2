@@ -1,0 +1,21 @@
+# Local provider plugins
+.terraform/
+
+# State can contain secrets: keep it in a remote backend, never in git
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+
+# Real variable values
+terraform.tfvars
+*.auto.tfvars
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Saved plans
+*.tfplan
+
+# .terraform.lock.hcl IS committed (pins provider versions)

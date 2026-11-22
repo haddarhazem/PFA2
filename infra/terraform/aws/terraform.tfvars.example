@@ -1,0 +1,17 @@
+# Copy to terraform.tfvars (git-ignored) and adjust.
+# AWS credentials are NOT set here: run `aws configure` (or use a profile).
+
+aws_region    = "eu-north-1" # Stockholm
+instance_type = "m7i-flex.large"
+
+ssh_public_key_path = "~/.ssh/pfa2_deploy_key.pub"
+
+# Cost guardrail: emails at 50% / 80% of the budget and 100% forecast
+monthly_budget_usd = 20
+budget_alert_email = "you@example.com"
+
+# Keep SSH closed: use `terraform output admin_shell_command` (SSM) instead
+enable_ssh      = false
+admin_ssh_cidrs = []
+
+github_repository = "haddarhazem/PFA2"

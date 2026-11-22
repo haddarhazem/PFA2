@@ -34,8 +34,13 @@ void main() {
       expect(find.byType(TextFormField), findsNWidgets(5));
       expect(find.byType(SegmentedDateFormField), findsOneWidget);
 
-      // Should have Save and Cancel buttons
-      expect(find.byType(ElevatedButton), findsOneWidget);
+      // Should have Save and Cancel buttons.
+      // ElevatedButton.icon() returns a private subclass on some Flutter
+      // versions, so match "is an ElevatedButton" instead of the exact type.
+      expect(
+        find.byWidgetPredicate((w) => w is ElevatedButton),
+        findsOneWidget,
+      );
       expect(find.byType(OutlinedButton), findsOneWidget);
 
       // Should have action button labels
@@ -186,7 +191,10 @@ void main() {
         expect(find.byType(Form), findsOneWidget);
         expect(find.byType(TextFormField), findsNWidgets(5));
         expect(find.byType(SegmentedDateFormField), findsOneWidget);
-        expect(find.byType(ElevatedButton), findsOneWidget);
+        expect(
+          find.byWidgetPredicate((w) => w is ElevatedButton),
+          findsOneWidget,
+        );
         expect(find.byType(OutlinedButton), findsOneWidget);
       }
     });

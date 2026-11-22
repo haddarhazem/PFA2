@@ -1,8 +1,14 @@
 import asyncio
 import os
 import re
+import time
 from typing import Any
 from app.utils.logger import logger
+from app.utils.metrics import (
+    INVOICES_IN_PROGRESS,
+    INVOICES_PROCESSED,
+    INVOICE_PROCESSING_SECONDS,
+)
 from fastapi.concurrency import run_in_threadpool
 from app.services.llm_service import LLMService
 
@@ -36,7 +42,10 @@ async def process_invoice_task(
     This runs asynchronously after the API has already returned 201 Created.
     """
     logger.info("🚀 Starting background processing for invoice: %s (User: %s)", invoice_id, user_id)
-    
+
+    INVOICES_IN_PROGRESS.inc()
+    started_at = time.perf_counter()
+
     try:
         # STEP 1: Update status to 'processing'
         logger.info("🔄 Updating status to 'processing' for %s", invoice_id)
@@ -119,7 +128,9 @@ async def process_invoice_task(
                 "ocr_result": ocr_result
             }
         )
-        
+        INVOICES_PROCESSED.labels(status="completed").inc()
+        INVOICE_PROCESSING_SECONDS.observe(time.perf_counter() - started_at)
+
         # STEP 6: Send Push Notification to Flutter app
         if fcm_token:
             from app.services.notification_service import send_invoice_processed_notification
@@ -129,7 +140,10 @@ async def process_invoice_task(
         
     except Exception as e:
         logger.error("❌ Background processing failed for %s: %s", invoice_id, str(e))
+        INVOICES_PROCESSED.labels(status="failed").inc()
         # Update status to 'failed' if something goes wrong
         await run_in_threadpool(
             firestore_service.update_invoice, invoice_id, user_id, {"status": "failed"}
         )
+    finally:
+        INVOICES_IN_PROGRESS.dec()

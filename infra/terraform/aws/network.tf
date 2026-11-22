@@ -69,7 +69,7 @@ resource "aws_vpc_security_group_ingress_rule" "http" {
 
 resource "aws_vpc_security_group_ingress_rule" "https" {
   security_group_id = aws_security_group.app.id
-  description       = "HTTPS (NGINX -> FastAPI)"
+  description       = "HTTPS (NGINX to FastAPI)"
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443
@@ -87,9 +87,10 @@ resource "aws_vpc_security_group_ingress_rule" "ssh" {
   cidr_ipv4         = each.value
 }
 
+# Note: AWS only allows a-zA-Z0-9 . _-:/()#,@[]+=&;{}!$* in rule descriptions
 resource "aws_vpc_security_group_egress_rule" "all" {
   security_group_id = aws_security_group.app.id
-  description       = "Outbound: Firebase, Groq, GHCR, SSM, apt, Let's Encrypt"
+  description       = "Outbound: Firebase, Groq, GHCR, SSM, apt, LetsEncrypt"
   ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
 }

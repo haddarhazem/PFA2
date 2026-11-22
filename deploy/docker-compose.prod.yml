@@ -1,0 +1,60 @@
+# Production stack on the DigitalOcean droplet (/opt/pfa2/docker-compose.prod.yml).
+#
+# Deployed by .github/workflows/backend-cd.yml:
+#   IMAGE_TAG=<commit-sha> docker compose -f docker-compose.prod.yml up -d --no-deps backend
+#
+# Network exposure:
+#   - backend : bound to 127.0.0.1 only -> reachable exclusively through NGINX (TLS)
+#   - db      : no host port at all     -> reachable only on the internal Docker network
+#
+# Secrets (.env, credentials/) live on the server only and are never committed.
+
+services:
+  backend:
+    image: ghcr.io/haddarhazem/pfa2-backend:${IMAGE_TAG:-latest}
+    container_name: pfa2-backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: production
+      DEBUG: "false" # disables /docs, /redoc and SQL echo
+      POSTGRES_HOST: db
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./credentials:/app/credentials:ro # Firebase service account (read-only)
+      - model_cache:/app/.cache # Docling/OCR models survive redeploys
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - pfa2-network
+    logging: &default-logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  db:
+    image: postgres:15
+    container_name: pfa2-db
+    restart: unless-stopped
+    env_file: .env # POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pfa2-network
+    logging: *default-logging
+
+volumes:
+  postgres_data: # ⚠️ must match the existing volume name on the server
+  model_cache:
+
+networks:
+  pfa2-network:
+    driver: bridge

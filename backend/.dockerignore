@@ -1,21 +1,43 @@
+# ── Python artifacts ──
 __pycache__
 *.pyc
 *.pyo
 *.pyd
 .Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── Virtual environments ──
 env/
 venv/
 .venv/
-.git
+
+# ── Secrets: must NEVER end up in an image pushed to a registry ──
 .env
 .env.*
+credentials/
+firebase-service-account.json
+*serviceAccountKey*.json
+*firebase-adminsdk*.json
+
+# ── Local data / scratch files ──
+*.db
+static/
+bandit_report.json
+test_firebase.py
+
+# ── Dev / test only ──
+tests/
+requirements-dev.txt
+.pre-commit-config.yaml
+
+# ── VCS, docs, editor ──
+.git
 .gitignore
 Dockerfile
-docker-compose.yml
+docker-compose*.yml
 README.md
 *.md
-tests/
-.pytest_cache/
-.mypy_cache/
 .vscode/
 .idea/

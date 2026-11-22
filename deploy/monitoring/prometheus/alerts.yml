@@ -1,0 +1,89 @@
+groups:
+  # ── API availability and performance ──
+  - name: pfa2-api
+    rules:
+      - alert: BackendDown
+        expr: up{job="pfa2-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PFA2 backend is down"
+          description: "Prometheus cannot scrape the FastAPI backend for more than 1 minute."
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="pfa2-backend", status="5xx"}[5m]))
+            /
+          sum(rate(http_requests_total{job="pfa2-backend"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 5% of API requests return 5xx"
+          description: "5xx ratio is {{ $value | humanizePercentage }} over the last 5 minutes."
+
+      - alert: SlowApiResponses
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_highr_seconds_bucket{job="pfa2-backend"}[5m]))
+          ) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API p95 latency above 2s"
+          description: "p95 latency is {{ $value | humanizeDuration }}."
+
+  # ── Invoice pipeline (business metrics) ──
+  - name: pfa2-invoice-pipeline
+    rules:
+      - alert: InvoiceFailureRateHigh
+        expr: |
+          sum(rate(invoices_processed_total{status="failed"}[15m]))
+            /
+          sum(rate(invoices_processed_total[15m])) > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "More than 20% of invoices fail processing"
+          description: "Check Groq API quota/rate limits and Docling logs."
+
+      # NFR-PERF-01: a standard invoice must be processed within 90 seconds
+      - alert: InvoiceProcessingTooSlow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(invoice_processing_seconds_bucket[30m]))
+          ) > 90
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 invoice processing time exceeds 90s (NFR-PERF-01)"
+          description: "p95 processing time is {{ $value | humanizeDuration }}."
+
+  # ── Host resources ──
+  - name: pfa2-host
+    rules:
+      - alert: HostMemoryHigh
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host memory usage above 90%"
+          description: "Docling/OCR models are memory-heavy; consider a larger droplet."
+
+      - alert: HostDiskAlmostFull
+        # Any real disk larger than 1 GB (works on EC2, droplets and Docker Desktop)
+        expr: |
+          (node_filesystem_avail_bytes{fstype=~"ext4|xfs|btrfs"}
+            / node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs"}) < 0.10
+          and node_filesystem_size_bytes{fstype=~"ext4|xfs|btrfs"} > 1e9
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Less than 10% disk space left on {{ $labels.mountpoint }}"
+          description: "Old Docker images may need pruning (docker image prune)."

@@ -1,0 +1,67 @@
+name: Terraform
+
+# Static checks for the infrastructure code. Runs without cloud credentials:
+# each plan uses placeholder credentials and skips refresh, so it only shows
+# what `terraform apply` would create.
+on:
+  pull_request:
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [main, develop]
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform.yml"
+
+jobs:
+  validate:
+    name: validate (${{ matrix.stack }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - stack: aws
+            plan_args: >-
+              -var offline_plan=true
+              -var ami_id=ami-0123456789abcdef0
+              -var budget_alert_email=alerts@example.com
+          - stack: digitalocean
+            plan_args: >-
+              -var 'admin_ssh_cidrs=["203.0.113.10/32"]'
+
+    defaults:
+      run:
+        working-directory: infra/terraform/${{ matrix.stack }}
+
+    env:
+      # Placeholders only: offline plans never call the cloud APIs
+      AWS_ACCESS_KEY_ID: AKIAOFFLINEPLANONLY00
+      AWS_SECRET_ACCESS_KEY: offline-plan-placeholder
+      TF_VAR_do_token: placeholder-not-a-real-token
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.16.5
+
+      - name: Format check
+        run: terraform fmt -check -recursive -diff ..
+
+      - name: Init (no backend)
+        run: terraform init -backend=false -input=false
+
+      - name: Validate
+        run: terraform validate
+
+      - name: Offline plan
+        run: |
+          ssh-keygen -q -t ed25519 -N "" -f "$RUNNER_TEMP/plan_key"
+          terraform plan -refresh=false -input=false -lock=false \
+            -var "ssh_public_key_path=$RUNNER_TEMP/plan_key.pub" \
+            ${{ matrix.plan_args }}

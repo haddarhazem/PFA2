@@ -1,0 +1,18 @@
+# Development, testing, linting and security tooling.
+# Usage: pip install -r requirements-dev.txt
+-r requirements.txt
+
+# ── Tests ──
+pytest==8.3.5
+pytest-asyncio==0.26.0
+Faker==40.12.0
+polyfactory==3.3.0
+
+# ── Code quality ──
+black==26.3.1
+ruff==0.3.2
+pre-commit==3.6.2
+
+# ── Security (SAST / SCA) ──
+bandit==1.7.8
+pip-audit==2.10.0

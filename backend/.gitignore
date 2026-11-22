@@ -50,3 +50,8 @@ gemini.md
 # Local task tracking
 MOBILE_API_TASKS.md
 EPIC4_EDIT_EXTRACTED_DATA.md
+
+# Local scratch files
+*.db
+test_firebase.py
+bandit_report.json

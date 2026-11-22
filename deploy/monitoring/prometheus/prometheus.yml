@@ -1,0 +1,26 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: production
+    project: pfa2
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  # FastAPI backend: HTTP metrics + invoice pipeline business metrics
+  - job_name: pfa2-backend
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["backend:8000"]
+
+  # Host CPU / memory / disk of the droplet
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  # Prometheus self-monitoring
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

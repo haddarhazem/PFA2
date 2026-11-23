@@ -24,6 +24,8 @@ services:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus_data:/prometheus
+    extra_hosts:
+      - host.docker.internal:host-gateway # reach the k3s NodePort on the host
     ports:
       - "127.0.0.1:9090:9090"
     networks:

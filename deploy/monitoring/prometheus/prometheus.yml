@@ -13,7 +13,9 @@ scrape_configs:
   - job_name: pfa2-backend
     metrics_path: /metrics
     static_configs:
-      - targets: ["backend:8000"]
+      # Backend on k3s, through its NodePort on the host. With the Compose
+      # deployment (DEPLOY_TARGET=aws-ssm) this was backend:8000.
+      - targets: ["host.docker.internal:30800"]
 
   # Host CPU / memory / disk of the droplet
   - job_name: node

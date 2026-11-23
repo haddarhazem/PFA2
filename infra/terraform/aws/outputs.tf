@@ -23,6 +23,11 @@ output "monitoring_tunnel_command" {
   value       = "aws ssm start-session --region ${var.aws_region} --target ${aws_instance.app.id} --document-name AWS-StartPortForwardingSession --parameters portNumber=3000,localPortNumber=3000"
 }
 
+output "argocd_tunnel_command" {
+  description = "Forward the Argo CD UI (k3s NodePort 30443) to https://localhost:8443 through SSM."
+  value       = "aws ssm start-session --region ${var.aws_region} --target ${aws_instance.app.id} --document-name AWS-StartPortForwardingSession --parameters portNumber=30443,localPortNumber=8443"
+}
+
 output "github_actions_settings" {
   description = "Repository variables to create in GitHub (Settings > Secrets and variables > Actions > Variables)."
   value = {

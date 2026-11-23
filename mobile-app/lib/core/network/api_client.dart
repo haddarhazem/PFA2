@@ -244,14 +244,16 @@ class ApiClient {
     required String file,
     required void Function(int) onProgress,
     Map<String, String>? fields,
+    List<int>? bytes,
   }) async {
-    // Create form data for multipart/form-data upload
+    // On web there is no file system path: the picker hands over the bytes,
+    // and [file] is just the original filename.
+    final filename = file.split('/').last;
     FormData formData = FormData.fromMap({
       if (fields != null) ...fields,
-      'file': await MultipartFile.fromFile(
-        file,
-        filename: file.split('/').last,
-      ),
+      'file': bytes != null
+          ? MultipartFile.fromBytes(bytes, filename: filename)
+          : await MultipartFile.fromFile(file, filename: filename),
     });
 
     return dio.post(

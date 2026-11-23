@@ -46,8 +46,9 @@ class InvoiceRepository {
   /// Upload a new invoice image to the backend
   Future<InvoiceUploadResponse> uploadInvoice(
     String filePath,
-    void Function(int) onProgress,
-  ) async {
+    void Function(int) onProgress, {
+    List<int>? bytes,
+  }) async {
     try {
       debugPrint('📤 Starting upload: $filePath');
 
@@ -55,6 +56,7 @@ class InvoiceRepository {
         '/api/v1/invoices/upload',
         file: filePath,
         onProgress: onProgress,
+        bytes: bytes,
       );
 
       debugPrint(

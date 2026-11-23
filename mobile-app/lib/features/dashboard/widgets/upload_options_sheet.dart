@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
@@ -117,6 +119,7 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet> {
 
   /// Handle PDF file selection
   Future<void> _handleFiles() async {
+    if (kIsWeb) return _handleWebFile();
     final uploadService = ref.read(fileUploadServiceProvider);
     final File? pdfFile = await uploadService.pickPDF(context);
 
@@ -130,6 +133,27 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet> {
         Navigator.pop(context);
       }
     }
+  }
+
+  /// Web has no file system: pick the file with its bytes and upload those.
+  Future<void> _handleWebFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+      withData: true,
+    );
+    if (!mounted) return;
+    final picked = result?.files.single;
+    final bytes = picked?.bytes;
+    if (picked == null || bytes == null) {
+      if (Navigator.canPop(context)) Navigator.pop(context);
+      return;
+    }
+    if (bytes.length > 10 * 1024 * 1024) {
+      _showErrorSnackBar('File is too large. Maximum size is 10MB.');
+      return;
+    }
+    await _upload(picked.name, bytes: bytes);
   }
 
   /// Process the picked file and upload to Firebase
@@ -170,6 +194,12 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet> {
     debugPrint('   Type: $fileExtension');
     debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
+    await _upload(file.path);
+  }
+
+  /// Uploads a file (by path on Android, by bytes on web) with a progress
+  /// dialog, then refreshes the list.
+  Future<void> _upload(String path, {List<int>? bytes}) async {
     // Create a reactive notifier for the upload progress
     final ValueNotifier<int> uploadProgress = ValueNotifier<int>(0);
 
@@ -210,11 +240,11 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet> {
     try {
       final invoiceRepository = ref.read(invoiceRepositoryProvider);
       // Upload to backend
-      final response = await invoiceRepository.uploadInvoice(file.path, (
-        progress,
-      ) {
-        uploadProgress.value = progress; // Update the UI in real-time
-      });
+      final response = await invoiceRepository.uploadInvoice(
+        path,
+        (progress) => uploadProgress.value = progress,
+        bytes: bytes,
+      );
 
       debugPrint('✅ Backend upload successful!');
       debugPrint('📄 Invoice ID: ${response.invoiceId}');

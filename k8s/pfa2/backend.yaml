@@ -30,6 +30,11 @@ metadata:
   name: model-cache
   labels:
     app.kubernetes.io/name: backend
+  annotations:
+    # Same wave as the Deployment: local-path binds a volume only once a pod
+    # uses it (WaitForFirstConsumer). In wave 0 the claim stays Pending, never
+    # turns Healthy, and Argo CD never starts wave 1.
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   # Docling / Hugging Face models (~1 GB) survive pod restarts and rollouts.
   # ReadWriteOnce is fine: every pod runs on the single node.

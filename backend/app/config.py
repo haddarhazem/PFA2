@@ -36,7 +36,9 @@ class Settings(BaseSettings):
 
     # ── LangChain & Groq ──
     GROQ_API_KEY: str = Field(default="")
-    LLM_MODEL: str = Field(default="llama3-8b-8192")
+    # Groq retires models often; check `GET /openai/v1/models` before changing.
+    # Must support tool calling (the extraction uses structured output).
+    LLM_MODEL: str = Field(default="openai/gpt-oss-120b")
 
     # ── File Upload ──
     MAX_FILE_SIZE_MB: int = Field(default=10)

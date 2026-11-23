@@ -86,10 +86,7 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
         setState(() => _isLoading = false);
 
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to send reset email: $error'),
-            backgroundColor: AppColors.error,
-          ),
+          SnackBar(content: Text('Failed to send reset email: $error')),
         );
       }
     }
@@ -127,7 +124,6 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.done,
             enabled: !_isLoading,
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             onFieldSubmitted: (_) => _handleResetPassword(),
 
@@ -160,7 +156,7 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
                         strokeWidth: 2.5,
                       ),
                     )
-                  : const Text('Send Reset Link'),
+                  : const Text('Send reset link'),
             ),
           ),
         ],
@@ -173,92 +169,37 @@ class _ForgotPasswordFormState extends State<ForgotPasswordForm> {
   // ============================================
 
   Widget _buildSuccessState() {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Success Icon
-        Container(
-          width: 100,
-          height: 100,
-          decoration: BoxDecoration(
-            color: AppColors.success.withValues(alpha: .1),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.mark_email_read_outlined,
-            color: AppColors.success,
-            size: 50,
-          ),
+        Row(
+          children: [
+            Icon(Icons.mark_email_read_outlined, color: p.verified, size: 28),
+            const SizedBox(width: 12),
+            Text('Check your email', style: text.titleLarge),
+          ],
         ),
-
-        const SizedBox(height: 24),
-
-        // Success Title
-        const Text(
-          'Check Your Email',
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-          textAlign: TextAlign.center,
-        ),
-
         const SizedBox(height: 12),
-
-        // Success Message
         Text(
-          'We sent a password reset link to\n${_emailController.text}',
-          style: const TextStyle(
-            fontSize: 16,
-            color: AppColors.textSecondary,
-            height: 1.5,
-          ),
-          textAlign: TextAlign.center,
+          'We sent a reset link to ${_emailController.text}. It can take a minute to arrive.',
+          style: text.bodyLarge?.copyWith(color: p.inkMuted),
         ),
-
-        const SizedBox(height: 32),
-
-        // Resend Button
-        TextButton.icon(
+        const SizedBox(height: 28),
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Back to sign in'),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
           onPressed: () {
             setState(() {
               _emailSent = false;
               _isLoading = false;
             });
           },
-          icon: const Icon(Icons.refresh, color: AppColors.primary),
-          label: const Text(
-            'Didn\'t receive the email? Resend',
-            style: TextStyle(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Back to Login Button
-        SizedBox(
-          width: double.infinity,
-          height: 56,
-          child: OutlinedButton(
-            onPressed: () => Navigator.pop(context),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.primary),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: const Text(
-              'Back to Sign In',
-              style: TextStyle(
-                color: AppColors.primary,
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-              ),
-            ),
-          ),
+          child: const Text('Send the link again'),
         ),
       ],
     );

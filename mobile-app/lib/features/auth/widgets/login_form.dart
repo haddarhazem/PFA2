@@ -42,7 +42,6 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   @override
   void dispose() {
     // IMPORTANT: Always dispose controllers to prevent memory leaks
-    print('🗑️  [DISPOSE] LoginForm disposing...');
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -55,13 +54,13 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   /// Validates email format (simple check for login)
   String? _validateEmail(String? value) {
     if (value == null || value.isEmpty) {
-      return 'Enter email';
+      return 'Enter your email';
     }
 
     // Simple regex for email validation
     final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
     if (!emailRegex.hasMatch(value)) {
-      return 'Email incorrect';
+      return "That email doesn't look right";
     }
 
     return null; // No error
@@ -70,7 +69,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   /// Validates password (simple check for login - detailed validation is for signup)
   String? _validatePassword(String? value) {
     if (value == null || value.isEmpty) {
-      return 'Enter password';
+      return 'Enter your password';
     }
     // For login, just check if password is not empty
     // Detailed validation (8 chars, uppercase, etc) is only for signup
@@ -170,18 +169,30 @@ class _LoginFormState extends ConsumerState<LoginForm> {
           if (_errorMessage != null)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.error.withOpacity(0.1),
-                border: Border.all(color: AppColors.error),
-                borderRadius: BorderRadius.circular(8),
+                color: AppPalette.of(context).attention.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(
-                _errorMessage!,
-                style: const TextStyle(
-                  color: AppColors.error,
-                  fontWeight: FontWeight.w500,
-                ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 20,
+                    color: AppPalette.of(context).attention,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _errorMessage!,
+                      style: TextStyle(
+                        color: AppPalette.of(context).attention,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           if (_errorMessage != null) const SizedBox(height: 16),
@@ -194,7 +205,6 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
             enabled: !isLoading,
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             // Styling (uses your app_theme.dart automatically)
             decoration: const InputDecoration(
@@ -217,7 +227,6 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             obscureText: _obscurePassword,
             textInputAction: TextInputAction.done,
             enabled: !isLoading,
-            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16),
 
             // Auto-submit on "Done" button
             onFieldSubmitted: (_) => _handleLogin(),
@@ -231,7 +240,6 @@ class _LoginFormState extends ConsumerState<LoginForm> {
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                  color: AppColors.textSecondary,
                 ),
                 onPressed: () {
                   setState(() => _obscurePassword = !_obscurePassword);
@@ -262,81 +270,10 @@ class _LoginFormState extends ConsumerState<LoginForm> {
                         strokeWidth: 2.5,
                       ),
                     )
-                  : const Text('Sign In'),
+                  : const Text('Sign in'),
             ),
           ),
-
-          const SizedBox(height: 24),
-
-          // ============================================
-          // DIVIDER WITH TEXT
-          // ============================================
-          Row(
-            children: [
-              const Expanded(child: Divider(color: AppColors.border)),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'OR',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              const Expanded(child: Divider(color: AppColors.border)),
-            ],
-          ),
-
-          const SizedBox(height: 24),
-
-          // ============================================
-          // SOCIAL LOGIN BUTTONS (Optional)
-          // ============================================
-          _buildSocialLoginButton(
-            icon: Icons.g_mobiledata,
-            label: 'Continue with Google',
-            onPressed: () {
-              // TODO: Implement Google Sign-In
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Google Sign-In coming soon!')),
-              );
-            },
-          ),
         ],
-      ),
-    );
-  }
-
-  /// Reusable social login button
-  Widget _buildSocialLoginButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onPressed,
-  }) {
-    // Get loading state from Riverpod provider
-    final authState = ref.watch(authControllerProvider);
-    final isLoading = authState.isLoading;
-
-    return SizedBox(
-      width: double.infinity,
-      height: 56,
-      child: OutlinedButton.icon(
-        onPressed: isLoading ? null : onPressed,
-        style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: AppColors.border),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        icon: Icon(icon, color: AppColors.textPrimary),
-        label: Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
       ),
     );
   }

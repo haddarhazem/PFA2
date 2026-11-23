@@ -8,6 +8,8 @@ EXTRACTION RULES:
    - "Matricule Fiscal", "M.F.", or "Code TVA" maps to `matricule_fiscal`.
    - "TVA", "Taxe sur la valeur ajoutée" maps to `tva_amount`.
    - "Client", "Doit à", or "Facturé à" maps to `buyer_name`.
+   - `vendor_name` is the company that ISSUED the invoice: the letterhead at the top, usually printed before "Facture N°". The name in the client box (often next to "Code Client" or an address block) is the BUYER, never the vendor.
+   - `matricule_fiscal` is the VENDOR's tax ID (the one printed with the letterhead), not the buyer's.
 4. CURRENCIES: Standardize currency to 3-letter ISO codes. "DT", "Dinars", or "TND" must become "TND". "€" becomes "EUR".
 5. DATES: Convert all dates (e.g., "15 Janvier 2024", "15/01/24") strictly to YYYY-MM-DD format.
 6. AMOUNTS: Strip currency symbols and spaces. Convert commas to periods. (e.g., "1 234,56" -> 1234.56).

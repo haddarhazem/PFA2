@@ -1,8 +1,13 @@
+import 'package:flutter/services.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/models/invoice_models.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/formatters.dart';
+import '../../../core/widgets/invoice_status.dart';
+import '../../../core/widgets/pressable.dart';
+import '../../../core/widgets/stud_row.dart';
 import '../../../controllers/invoice_detail_provider.dart';
 import '../widgets/ocr_data_widget.dart';
 import '../widgets/invoice_edit_form_widget.dart';
@@ -31,6 +36,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
   // ========================================
   late bool isEditMode = false;
   bool _isExporting = false;
+  bool _isVerifying = false;
 
   void _toggleEditMode() {
     setState(() {
@@ -44,6 +50,12 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
     });
   }
 
+  void _toast(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   // ========================================
   // Verify Invoice Functionality
   // ========================================
@@ -54,13 +66,8 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
 
     if (currentInvoice.ocrResult == null) return;
 
+    setState(() => _isVerifying = true);
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => const Center(child: CircularProgressIndicator()),
-      );
-
       // Send a minimal payload to trigger the backend verification status
       final correctedData = <String, dynamic>{
         'total_amount': currentInvoice.ocrResult!['total_amount'] ?? 0.0,
@@ -74,25 +81,11 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
         correctedData: correctedData,
       );
 
-      if (mounted) Navigator.pop(context); // Pop loading spinner
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Invoice verified successfully!'),
-            backgroundColor: AppColors.success,
-          ),
-        );
-      }
+      if (mounted) _toast('Invoice verified. You can export it now.');
     } catch (e) {
-      if (mounted) Navigator.pop(context); // Pop loading spinner
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Verification failed: $e'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
+      if (mounted) _toast("Couldn't verify the invoice: $e");
+    } finally {
+      if (mounted) setState(() => _isVerifying = false);
     }
   }
 
@@ -121,15 +114,6 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
         );
         await file.writeAsString(xmlString);
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('XML generated! Opening share sheet...'),
-              backgroundColor: AppColors.success,
-            ),
-          );
-        }
-
         // Trigger native share sheet
         await Share.shareXFiles([
           XFile(file.path),
@@ -140,14 +124,7 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
         );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Export failed: $e'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
+      if (mounted) _toast("Couldn't export the XML: $e");
     } finally {
       if (mounted) setState(() => _isExporting = false);
     }
@@ -157,21 +134,22 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
   // Delete Invoice Functionality
   // ========================================
   Future<void> _confirmDelete() async {
+    final p = AppPalette.of(context);
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Invoice'),
+        title: const Text('Delete this invoice?'),
         content: const Text(
-          'Are you sure you want to delete this invoice? This action cannot be undone.',
+          'The document and its extracted data are removed for good.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: const Text('Keep it'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            style: TextButton.styleFrom(foregroundColor: p.attention),
             child: const Text('Delete'),
           ),
         ],
@@ -197,109 +175,126 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
         if (mounted) Navigator.pop(context); // Pop loading spinner
         if (mounted) {
           Navigator.pop(context); // Pop details screen
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Invoice deleted successfully'),
-              backgroundColor: AppColors.success,
-            ),
-          );
+          _toast('Invoice deleted');
         }
       } catch (e) {
         if (mounted) Navigator.pop(context); // Pop loading spinner
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to delete: $e'),
-              backgroundColor: AppColors.error,
-            ),
-          );
-        }
+        if (mounted) _toast("Couldn't delete the invoice: $e");
       }
     }
   }
 
+  String _titleFor(InvoiceResponse invoice) {
+    final vendor = invoice.ocrResult?['vendor_name']?.toString().trim();
+    const unknown = {'', 'unknown', 'unknown vendor', 'null'};
+    if (vendor != null && !unknown.contains(vendor.toLowerCase())) {
+      return vendor;
+    }
+    return 'Invoice';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final t = Theme.of(context).textTheme;
     final invoiceDetailAsync = ref.watch(
       invoiceDetailProvider(widget.invoice.invoiceId),
     );
 
-    // Use the freshly fetched detailed invoice if available, fallback to the initial widget.invoice
+    // Use the freshly fetched detailed invoice if available
     final currentInvoice = invoiceDetailAsync.value ?? widget.invoice;
+    final stage = InvoiceStage.fromApi(currentInvoice.status);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
+        backgroundColor: p.cobalt,
+        foregroundColor: p.onCobalt,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        titleTextStyle: t.titleLarge?.copyWith(color: p.onCobalt),
         title: Text(
-          isEditMode ? "Edit Invoice" : "Invoice Details",
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          isEditMode ? 'Edit invoice' : _titleFor(currentInvoice),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: AppColors.textPrimary,
-        elevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1.0),
-          child: Container(color: Colors.grey.shade200, height: 1.0),
-        ),
-        // ========================================
-        // SCRUM-118a: Show edit button in read mode
-        // ========================================
         actions: [
           if (!isEditMode) ...[
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: "Refresh Status",
-              onPressed: () => ref.invalidate(
-                invoiceDetailProvider(widget.invoice.invoiceId),
+            if (stage.isWorking)
+              IconButton(
+                icon: const Icon(Icons.refresh),
+                tooltip: 'Refresh status',
+                onPressed: () => ref.invalidate(
+                  invoiceDetailProvider(widget.invoice.invoiceId),
+                ),
               ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline, color: AppColors.error),
-              tooltip: "Delete Invoice",
-              onPressed: _confirmDelete,
-            ),
-            IconButton(
-              icon: const Icon(Icons.edit),
-              tooltip: "Edit Invoice",
-              onPressed: _toggleEditMode,
+            if (currentInvoice.ocrResult != null)
+              IconButton(
+                icon: const Icon(Icons.edit_outlined),
+                tooltip: 'Edit invoice',
+                onPressed: _toggleEditMode,
+              ),
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              onSelected: (value) {
+                if (value == 'refresh') {
+                  ref.invalidate(
+                    invoiceDetailProvider(widget.invoice.invoiceId),
+                  );
+                } else if (value == 'delete') {
+                  _confirmDelete();
+                }
+              },
+              itemBuilder: (_) => [
+                if (!stage.isWorking)
+                  const PopupMenuItem(value: 'refresh', child: Text('Refresh')),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text(
+                    'Delete invoice',
+                    style: TextStyle(color: p.attention),
+                  ),
+                ),
+              ],
             ),
           ],
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildHeaderCard(currentInvoice),
-            const SizedBox(height: 24),
-
-            const Text(
-              "Extracted Data",
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+      bottomNavigationBar: isEditMode ? null : _buildActionBar(stage),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          _buildBand(currentInvoice, stage, isEditMode),
+          if (!isEditMode)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: _DocumentLink(
+                invoice: currentInvoice,
+                loading:
+                    invoiceDetailAsync.isLoading &&
+                    !invoiceDetailAsync.hasValue,
               ),
             ),
-            const SizedBox(height: 12),
+          const SizedBox(height: 24),
 
-            // ========================================
-            // SCRUM-118a: Show different widgets
-            // based on mode (read vs edit)
-            // ========================================
-            invoiceDetailAsync.when(
+          // ========================================
+          // SCRUM-118a: read mode vs edit mode
+          // ========================================
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: invoiceDetailAsync.when(
               data: (detailedInvoice) {
                 if (detailedInvoice.ocrResult == null) {
-                  return const Text("No OCR data available yet.");
+                  return _Note(
+                    text: stage.isFailure
+                        ? 'No data could be extracted from this document.'
+                        : 'The extracted data appears here once reading is done.',
+                  );
                 }
-
-                // Read Mode: Show OCR data as text
                 if (!isEditMode) {
-                  return OcrDataWidget(ocrResult: detailedInvoice.ocrResult!);
+                  return OcrDataWidget(
+                    ocrResult: detailedInvoice.ocrResult!,
+                    showTotal: false,
+                  );
                 }
-
-                // Edit Mode: Show editable form
                 return InvoiceEditFormWidget(
                   ocrResult: detailedInvoice.ocrResult!,
                   invoiceId: widget.invoice.invoiceId,
@@ -307,188 +302,274 @@ class _InvoiceDetailsScreenState extends ConsumerState<InvoiceDetailsScreen> {
                   onCancel: _cancelEdit,
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Text(
-                'Failed to load details: $err',
-                style: const TextStyle(color: Colors.red),
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: CircularProgressIndicator()),
               ),
-            ),
-
-            const SizedBox(height: 24),
-            const Text(
-              "Document Preview",
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Render Document Viewer dynamically
-            invoiceDetailAsync.when(
-              data: (detailedInvoice) {
-                if (detailedInvoice.fileUrl == null ||
-                    detailedInvoice.fileUrl!.isEmpty) {
-                  return const Text("No document URL available.");
-                }
-                return DocumentViewerWidget(
-                  fileUrl: detailedInvoice.fileUrl!,
-                  filename: detailedInvoice.originalFilename,
+              error: (err, stack) {
+                debugPrint('Invoice detail load failed: $err');
+                return const _Note(
+                  text:
+                      "Couldn't load this invoice. Check your connection and tap Refresh.",
+                  alert: true,
                 );
               },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => const Text(
-                "Failed to load document.",
-                style: TextStyle(color: Colors.red),
-              ),
             ),
-
-            // ========================================
-            // Verify Button (Bottom of screen)
-            // ========================================
-            if (!isEditMode &&
-                currentInvoice.status.toLowerCase() == 'completed') ...[
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _verifyInvoice,
-                  icon: const Icon(Icons.verified),
-                  label: const Text('Verify Invoice Data'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.success,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                ),
-              ),
-            ],
-
-            // ========================================
-            // Export XML Button (Visible only if verified/corrected)
-            // ========================================
-            if (!isEditMode &&
-                (currentInvoice.status.toLowerCase() == 'verified' ||
-                    currentInvoice.status.toLowerCase() == 'corrected')) ...[
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _isExporting ? null : _exportToXML,
-                  icon: _isExporting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              AppColors.primary,
-                            ),
-                          ),
-                        )
-                      : const Icon(Icons.description),
-                  label: Text(
-                    _isExporting
-                        ? 'Exporting...'
-                        : 'Export to XML (TEIF 2026 Ready)',
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.primary, width: 2),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.05),
-                  ),
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 40), // Bottom padding
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildHeaderCard(InvoiceResponse currentInvoice) {
-    final date = currentInvoice.uploadedAt;
-    final dateStr =
-        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  /// The cobalt band: where the invoice stands, and the number that matters.
+  Widget _buildBand(InvoiceResponse invoice, InvoiceStage stage, bool editing) {
+    final p = AppPalette.of(context);
+    final t = Theme.of(context).textTheme;
+    final ocr = invoice.ocrResult;
+    final total = parseAmount(ocr?['total_amount']);
+    final tva = parseAmount(ocr?['tva_amount']);
+    final rawCurrency = ocr?['currency']?.toString().trim() ?? '';
+    final currency = rawCurrency.isEmpty ? 'TND' : rawCurrency;
+    const tabular = [FontFeature.tabularFigures()];
 
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              currentInvoice.originalFilename,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
+    return Container(
+      color: p.cobalt,
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              // Iron studs on the cobalt door.
+              StudRow(
+                stage: stage,
+                size: 10,
+                reachedColor: const Color(0xFF101820),
+                emptyColor: p.onCobalt.withValues(alpha: 0.35),
+                failureColor: p.onCobalt,
               ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _getStatusColor(
-                      currentInvoice.status,
-                    ).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    currentInvoice.status.toUpperCase(),
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      color: _getStatusColor(currentInvoice.status),
+              const SizedBox(width: 12),
+              Text(
+                stage.label,
+                style: t.titleMedium?.copyWith(color: p.onCobalt),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            stage.hint,
+            style: t.bodyMedium?.copyWith(color: p.onCobaltMuted),
+          ),
+          if (total != null && !editing) ...[
+            const SizedBox(height: 20),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: formatAmount(total),
+                    style: t.displaySmall?.copyWith(
+                      color: p.onCobalt,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -1,
+                      fontFeatures: tabular,
                     ),
                   ),
-                ),
-                Text(
-                  "Uploaded: $dateStr",
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
+                  TextSpan(
+                    text: '  $currency',
+                    style: t.titleMedium?.copyWith(color: p.onCobaltMuted),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            if (tva != null)
+              Text(
+                'including TVA ${formatAmount(tva)} $currency',
+                style: t.bodyMedium?.copyWith(
+                  color: p.onCobaltMuted,
+                  fontFeatures: tabular,
+                ),
+              ),
           ],
+          const SizedBox(height: 12),
+          Text(
+            'Uploaded ${formatDate(invoice.uploadedAt.toLocal())}',
+            style: t.bodySmall?.copyWith(color: p.onCobaltMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The one next step, pinned where the thumb is.
+  Widget? _buildActionBar(InvoiceStage stage) {
+    final p = AppPalette.of(context);
+    final Widget button;
+    if (stage == InvoiceStage.toReview) {
+      button = FilledButton.icon(
+        onPressed: _isVerifying ? null : _verifyInvoice,
+        icon: _isVerifying ? const _ButtonSpinner() : const Icon(Icons.check),
+        label: Text(_isVerifying ? 'Verifying…' : 'Verify invoice'),
+      );
+    } else if (stage == InvoiceStage.verified) {
+      button = FilledButton.icon(
+        onPressed: _isExporting ? null : _exportToXML,
+        icon: _isExporting
+            ? const _ButtonSpinner()
+            : const Icon(Icons.ios_share),
+        label: Text(_isExporting ? 'Preparing XML…' : 'Export TEIF XML'),
+      );
+    } else {
+      return null;
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: p.ground,
+        border: Border(top: BorderSide(color: p.hairline)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Pressable(
+            child: SizedBox(width: double.infinity, child: button),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ButtonSpinner extends StatelessWidget {
+  const _ButtonSpinner();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 18,
+      height: 18,
+      child: CircularProgressIndicator(
+        strokeWidth: 2,
+        color: AppPalette.of(context).inkMuted,
+      ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note({required this.text, this.alert = false});
+
+  final String text;
+  final bool alert;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: p.surfaceSunk,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: alert ? p.attention : p.inkMuted,
+        ),
+      ),
+    );
+  }
+}
+
+/// The original document, one tap away from the numbers being checked.
+class _DocumentLink extends StatelessWidget {
+  const _DocumentLink({required this.invoice, required this.loading});
+
+  final InvoiceResponse invoice;
+  final bool loading;
+
+  void _open(BuildContext context, String url) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+            title: Text(
+              invoice.originalFilename,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          body: Padding(
+            padding: const EdgeInsets.all(12),
+            child: DocumentViewerWidget(
+              fileUrl: url,
+              filename: invoice.originalFilename,
+              height: double.infinity,
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Color _getStatusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'completed':
-        return AppColors.success;
-      case 'failed':
-        return AppColors.error;
-      case 'pending':
-        return Colors.orange;
-      case 'processing':
-        return Colors.blue;
-      case 'corrected':
-      case 'verified':
-        return AppColors.success;
-      default:
-        return Colors.grey;
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final t = Theme.of(context).textTheme;
+    final url = invoice.fileUrl;
+    final available = url != null && url.isNotEmpty;
+    final isPdf = invoice.originalFilename.toLowerCase().endsWith('.pdf');
+
+    final String subtitle;
+    if (loading) {
+      subtitle = 'Loading…';
+    } else if (available) {
+      subtitle = invoice.originalFilename;
+    } else {
+      subtitle = 'Not available for this invoice';
     }
+
+    return Material(
+      color: p.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: p.hairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: available ? () => _open(context, url) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(
+                isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
+                color: p.cobaltText,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Original document',
+                      style: t.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              if (available) Icon(Icons.chevron_right, color: p.inkMuted),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -33,8 +33,12 @@ class LLMService:
             verbose=True,
         )
 
-        # 3. Bind our highly-optimized Pydantic schema to force pure JSON output
-        self.structured_llm = self.llm.with_structured_output(LLMInvoiceExtraction)
+        # 3. Bind our highly-optimized Pydantic schema to force pure JSON output.
+        # json_schema uses Groq's native structured outputs: models such as
+        # gpt-oss answer with JSON directly and reject forced tool calls.
+        self.structured_llm = self.llm.with_structured_output(
+            LLMInvoiceExtraction, method="json_schema"
+        )
 
     def extract_invoice_data(self, markdown_text: str) -> Dict[str, Any]:
         try:

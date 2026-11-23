@@ -1,103 +1,84 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/formatters.dart';
 
+/// Line items as rows that fit a phone: description, then quantity × unit
+/// price, with the line total right-aligned in tabular figures. Replaces a
+/// sideways-scrolling table.
 class LineItemsTableWidget extends StatelessWidget {
   final List<dynamic> items;
 
   const LineItemsTableWidget({super.key, required this.items});
 
-  String _formatPrice(dynamic value) {
-    if (value == null) return '0.00 TND';
-    final parsed = double.tryParse(value.toString()) ?? 0.0;
-    return '${parsed.toStringAsFixed(2)} TND';
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final p = AppPalette.of(context);
+    final t = Theme.of(context).textTheme;
+    const tabular = [FontFeature.tabularFigures()];
+
+    return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300),
-        borderRadius: BorderRadius.circular(8),
+        color: p.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.hairline),
       ),
-      // Use SingleChildScrollView to prevent overflow on small screens
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: DataTable(
-          headingRowColor: WidgetStateProperty.all(Colors.grey.shade50),
-          columnSpacing: 24,
-          columns: const [
-            DataColumn(
-              label: Text(
-                'Description',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-            DataColumn(
-              label: Text(
-                'Qty',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              numeric: true,
-            ),
-            DataColumn(
-              label: Text(
-                'U. Price',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              numeric: true,
-            ),
-            DataColumn(
-              label: Text(
-                'Total',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              numeric: true,
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) Divider(indent: 16, endIndent: 16, color: p.hairline),
+            Builder(
+              builder: (context) {
+                final map = items[i] as Map<String, dynamic>;
+                final description =
+                    map['description']?.toString().trim().isNotEmpty == true
+                    ? map['description'].toString()
+                    : 'Item ${i + 1}';
+                final qty = parseAmount(map['quantity']);
+                final qtyText = qty == null
+                    ? '–'
+                    : (qty == qty.roundToDouble()
+                          ? qty.toInt().toString()
+                          : formatAmount(qty, decimals: 2));
+                final lineTotal = map['total_price'] ?? map['total'];
+
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(description, style: t.bodyMedium),
+                            const SizedBox(height: 2),
+                            Text(
+                              '$qtyText × ${formatAmount(map['unit_price'])}',
+                              style: t.bodySmall?.copyWith(
+                                fontFeatures: tabular,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        formatAmount(lineTotal),
+                        style: t.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: tabular,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ],
-          rows: items.map((item) {
-            final map = item as Map<String, dynamic>;
-            return DataRow(
-              cells: [
-                DataCell(
-                  Text(
-                    map['description']?.toString() ?? '',
-                    style: const TextStyle(color: AppColors.textPrimary),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    map['quantity']?.toString() ?? '0',
-                    style: const TextStyle(color: AppColors.textPrimary),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    _formatPrice(map['unit_price']),
-                    style: const TextStyle(color: AppColors.textPrimary),
-                  ),
-                ),
-                DataCell(
-                  Text(
-                    _formatPrice(map['total_price']),
-                    style: const TextStyle(color: AppColors.textPrimary),
-                  ),
-                ),
-              ],
-            );
-          }).toList(),
-        ),
+        ],
       ),
     );
   }

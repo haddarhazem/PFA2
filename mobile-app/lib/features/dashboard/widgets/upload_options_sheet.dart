@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:invoice_scanner/core/theme/app_colors.dart';
@@ -12,7 +14,6 @@ class UploadOptionsSheet extends ConsumerStatefulWidget {
   static void show(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
       builder: (_) => const UploadOptionsSheet(),
     );
   }
@@ -21,33 +22,7 @@ class UploadOptionsSheet extends ConsumerStatefulWidget {
   ConsumerState<UploadOptionsSheet> createState() => _UploadOptionsSheetState();
 }
 
-class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    );
-
-    _scaleAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.elasticOut,
-    );
-
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
+class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet> {
   // ============================================
   // FILE HANDLING METHODS
   // ============================================
@@ -144,6 +119,7 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
 
   /// Handle PDF file selection
   Future<void> _handleFiles() async {
+    if (kIsWeb) return _handleWebFile();
     final uploadService = ref.read(fileUploadServiceProvider);
     final File? pdfFile = await uploadService.pickPDF(context);
 
@@ -157,6 +133,27 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
         Navigator.pop(context);
       }
     }
+  }
+
+  /// Web has no file system: pick the file with its bytes and upload those.
+  Future<void> _handleWebFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+      withData: true,
+    );
+    if (!mounted) return;
+    final picked = result?.files.single;
+    final bytes = picked?.bytes;
+    if (picked == null || bytes == null) {
+      if (Navigator.canPop(context)) Navigator.pop(context);
+      return;
+    }
+    if (bytes.length > 10 * 1024 * 1024) {
+      _showErrorSnackBar('File is too large. Maximum size is 10MB.');
+      return;
+    }
+    await _upload(picked.name, bytes: bytes);
   }
 
   /// Process the picked file and upload to Firebase
@@ -197,6 +194,12 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
     debugPrint('   Type: $fileExtension');
     debugPrint('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
+    await _upload(file.path);
+  }
+
+  /// Uploads a file (by path on Android, by bytes on web) with a progress
+  /// dialog, then refreshes the list.
+  Future<void> _upload(String path, {List<int>? bytes}) async {
     // Create a reactive notifier for the upload progress
     final ValueNotifier<int> uploadProgress = ValueNotifier<int>(0);
 
@@ -205,8 +208,6 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
       context: context,
       barrierDismissible: false,
       builder: (context) => Dialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: ValueListenableBuilder<int>(
@@ -215,22 +216,18 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Uploading Invoice...',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  Text(
+                    'Uploading invoice',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 16),
-                  LinearProgressIndicator(
-                    value: progress / 100.0,
-                    backgroundColor: Colors.grey[200],
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppColors.primary,
-                    ),
-                  ),
+                  LinearProgressIndicator(value: progress / 100.0),
                   const SizedBox(height: 8),
                   Text(
                     '$progress%',
-                    style: const TextStyle(fontSize: 14, color: Colors.grey),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ],
               );
@@ -243,11 +240,11 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
     try {
       final invoiceRepository = ref.read(invoiceRepositoryProvider);
       // Upload to backend
-      final response = await invoiceRepository.uploadInvoice(file.path, (
-        progress,
-      ) {
-        uploadProgress.value = progress; // Update the UI in real-time
-      });
+      final response = await invoiceRepository.uploadInvoice(
+        path,
+        (progress) => uploadProgress.value = progress,
+        bytes: bytes,
+      );
 
       debugPrint('✅ Backend upload successful!');
       debugPrint('📄 Invoice ID: ${response.invoiceId}');
@@ -263,40 +260,15 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
       Navigator.pop(context); // Close the bottom sheet
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('✅ Uploaded from $source'),
-              const SizedBox(height: 4),
-              Text(
-                'Size: $fileSize | Type: $fileExtension',
-                style: const TextStyle(fontSize: 12),
-              ),
-              Text(
-                'Invoice ID: ${response.invoiceId}',
-                style: const TextStyle(fontSize: 12),
-              ),
-            ],
-          ),
-          backgroundColor: AppColors.success,
-          duration: const Duration(seconds: 4),
-          behavior: SnackBarBehavior.floating,
-          action: SnackBarAction(
-            label: 'CLOSE',
-            textColor: Colors.white,
-            onPressed: () {
-              // Close snackbar
-            },
-          ),
-        ),
+        const SnackBar(content: Text('Invoice uploaded. Reading it now.')),
       );
     } catch (e) {
       if (!mounted) return;
 
       Navigator.pop(context); // Close the loading dialog
-      _showErrorSnackBar('Upload failed: ${e.toString()}');
+      _showErrorSnackBar(
+        "Couldn't upload the invoice. Check your connection and try again.",
+      );
       debugPrint('❌ Upload error: $e');
     }
   }
@@ -305,70 +277,47 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
   void _showErrorSnackBar(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppColors.error,
-        duration: const Duration(seconds: 4),
-      ),
+      SnackBar(content: Text(message), duration: const Duration(seconds: 4)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      height: 250,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                "Add Invoice",
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, color: Colors.grey),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
-          const SizedBox(height: 30),
-          ScaleTransition(
-            scale: _scaleAnimation,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildOption(
-                  context,
-                  icon: Icons.camera_alt_rounded,
-                  color: AppColors.primary,
-                  label: "Scan",
-                  onTap: _handleCamera,
-                ),
-                _buildOption(
-                  context,
-                  icon: Icons.image_rounded,
-                  color: Colors.purple,
-                  label: "Gallery",
-                  onTap: _handleGallery,
-                ),
-                _buildOption(
-                  context,
-                  icon: Icons.folder_rounded,
-                  color: Colors.blue,
-                  label: "Files",
-                  onTap: _handleFiles,
-                ),
-              ],
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text('Add an invoice', style: text.titleLarge),
             ),
-          ),
-        ],
+            _buildOption(
+              context,
+              icon: Icons.document_scanner_outlined,
+              label: 'Scan with the camera',
+              hint: 'Best for paper invoices',
+              onTap: _handleCamera,
+            ),
+            _buildOption(
+              context,
+              icon: Icons.photo_library_outlined,
+              label: 'Choose a photo',
+              hint: 'From your gallery',
+              onTap: _handleGallery,
+            ),
+            _buildOption(
+              context,
+              icon: Icons.picture_as_pdf_outlined,
+              label: 'Import a file',
+              hint: 'PDF or image from your files',
+              onTap: _handleFiles,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -376,34 +325,44 @@ class _UploadOptionsSheetState extends ConsumerState<UploadOptionsSheet>
   Widget _buildOption(
     BuildContext context, {
     required IconData icon,
-    required Color color,
     required String label,
+    required String hint,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    return InkWell(
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            height: 60,
-            width: 60,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .1),
-              shape: BoxShape.circle,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: p.surfaceSunk,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: p.cobaltText, size: 22),
             ),
-            child: Icon(icon, color: color, size: 30),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 14,
-              color: AppColors.textPrimary,
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: text.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Text(hint, style: text.bodySmall),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:invoice_scanner/core/theme/app_theme.dart';
@@ -14,17 +15,23 @@ void main() async {
   // Ensures Flutter is initialized before native plugins
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase
-  await Firebase.initializeApp();
+  // Firebase is only used for push notifications (FCM) and is configured for
+  // Android only. The web build (used to test the UI in a browser) runs
+  // without it, so dashboard updates there rely on manual refresh.
+  if (!kIsWeb) {
+    await Firebase.initializeApp();
+  }
 
   // Create a ProviderContainer to initialize our services before the app runs
   final container = ProviderContainer();
 
-  // Initialize the Push Notification Service
-  try {
-    await container.read(pushNotificationServiceProvider).init();
-  } catch (e) {
-    debugPrint('⚠️ Non-fatal error during PushNotificationService init: $e');
+  // Initialize the Push Notification Service (Android only)
+  if (!kIsWeb) {
+    try {
+      await container.read(pushNotificationServiceProvider).init();
+    } catch (e) {
+      debugPrint('⚠️ Non-fatal error during PushNotificationService init: $e');
+    }
   }
 
   runApp(
@@ -102,6 +109,8 @@ class _InvoiceAppState extends ConsumerState<InvoiceApp> {
       title: 'Invoice Scanner',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: ThemeMode.system,
       navigatorKey:
           _navigatorKey, // Add global navigator key for programmatic nav
       // ============================================

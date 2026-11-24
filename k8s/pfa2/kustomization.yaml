@@ -4,19 +4,15 @@
 # notices the commit and rolls the Deployment. Nothing else is edited by CI.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-
 namespace: pfa2
-
 labels:
   - pairs:
       app.kubernetes.io/part-of: pfa2
     includeSelectors: false
-
 resources:
   - namespace.yaml
   - postgres.yaml
   - backend.yaml
-
 images:
   - name: ghcr.io/haddarhazem/pfa2-backend
-    newTag: c038f8af4b8e0a57811c31d2ffeaf02f46d3c5ce
+    newTag: 7d209d9fcb455f77729412ffe79c7d7cf3642d40

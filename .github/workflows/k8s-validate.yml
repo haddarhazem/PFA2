@@ -21,7 +21,7 @@ jobs:
       # CRD schemas (Argo CD Application, ExternalSecret, ClusterSecretStore)
       CRD_CATALOG: https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Install kubeconform
         run: |

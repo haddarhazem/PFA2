@@ -6,20 +6,16 @@
 # the new tag to this file. Production only gets a tag that ran here.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-
 namespace: pfa2-staging
-
 labels:
   - pairs:
       app.kubernetes.io/part-of: pfa2
     includeSelectors: false
-
 resources:
   - namespace.yaml
   - ../../base
-
 patches:
-  - target: { kind: ExternalSecret, name: pfa2-env }
+  - target: {kind: ExternalSecret, name: pfa2-env}
     patch: |-
       - op: replace
         path: /spec/dataFrom/0/find/path
@@ -27,17 +23,17 @@ patches:
       - op: replace
         path: /spec/dataFrom/0/rewrite/0/regexp/source
         value: "/pfa2/staging/env/(.*)"
-  - target: { kind: ExternalSecret, name: pfa2-firebase }
+  - target: {kind: ExternalSecret, name: pfa2-firebase}
     patch: |-
       - op: replace
         path: /spec/data/0/remoteRef/key
         value: /pfa2/staging/firebase-service-account
-  - target: { kind: Service, name: backend }
+  - target: {kind: Service, name: backend}
     patch: |-
       - op: replace
         path: /spec/ports/0/nodePort
         value: 30801
-  - target: { kind: Deployment, name: backend }
+  - target: {kind: Deployment, name: backend}
     patch: |-
       - op: replace
         path: /spec/template/spec/containers/0/resources
@@ -47,7 +43,7 @@ patches:
       - op: replace
         path: /spec/template/spec/containers/0/env/0/value
         value: staging
-  - target: { kind: StatefulSet, name: postgres }
+  - target: {kind: StatefulSet, name: postgres}
     patch: |-
       - op: replace
         path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
@@ -57,7 +53,6 @@ patches:
         value:
           requests: { cpu: 50m, memory: 128Mi }
           limits: { memory: 384Mi }
-
 images:
   - name: ghcr.io/haddarhazem/pfa2-backend
-    newTag: 7d209d9fcb455f77729412ffe79c7d7cf3642d40
+    newTag: 491b30e3d8a60b0a05dc816fd77d0b7b8cc68cf5

@@ -134,7 +134,8 @@ cp /opt/pfa2/repo/deploy/monitoring/prometheus/prometheus.yml /opt/pfa2/monitori
 
 ## Part E: the release flow (GitHub)
 
-1. Settings → Environments → `production` → **Required reviewers**: add yourself. (On a free
+1. Settings → Environments → `production` → **Required reviewers**: add yourself. Leave the
+   `staging` environment (used by Backend CD) without reviewers, or every staging deploy waits. (On a free
    account this option only exists for public repositories.)
 2. A push to `develop` touching `backend/` now ends with a `deploy(staging): backend <sha>` commit.
 3. Actions → **Promote to production** → Run workflow (empty input = what staging runs) → approve.

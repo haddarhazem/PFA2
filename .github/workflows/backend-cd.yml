@@ -77,7 +77,11 @@ jobs:
     if: vars.DEPLOY_TARGET == 'gitops'
     runs-on: ubuntu-latest
     needs: promote
-    environment: production
+    # Staging deploys automatically. The required reviewers are on `production`,
+    # which only promote.yml uses in GitOps mode.
+    environment:
+      name: staging
+      url: https://staging.invoicesapp.software
     permissions:
       contents: write # push the tag bump to develop
 

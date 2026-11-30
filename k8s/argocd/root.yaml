@@ -1,0 +1,21 @@
+# The only object applied by hand (or by the server's cloud-init): it points
+# Argo CD at k8s/apps, and every Application in there is created and kept in
+# sync from git, Argo CD itself included ("app of apps").
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:haddarhazem/PFA2.git
+    targetRevision: develop
+    path: k8s/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

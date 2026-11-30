@@ -1,0 +1,63 @@
+# Staging: https://staging.invoicesapp.software -> NodePort 30801, namespace
+# pfa2-staging, on the same node as production but with its own database,
+# its own secrets (/pfa2/staging/...) and a smaller memory budget.
+#
+# Every image CI builds from `develop` lands here first: Backend CD commits
+# the new tag to this file. Production only gets a tag that ran here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: pfa2-staging
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: pfa2
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+patches:
+  - target: { kind: ExternalSecret, name: pfa2-env }
+    patch: |-
+      - op: replace
+        path: /spec/dataFrom/0/find/path
+        value: /pfa2/staging/env
+      - op: replace
+        path: /spec/dataFrom/0/rewrite/0/regexp/source
+        value: "/pfa2/staging/env/(.*)"
+  - target: { kind: ExternalSecret, name: pfa2-firebase }
+    patch: |-
+      - op: replace
+        path: /spec/data/0/remoteRef/key
+        value: /pfa2/staging/firebase-service-account
+  - target: { kind: Service, name: backend }
+    patch: |-
+      - op: replace
+        path: /spec/ports/0/nodePort
+        value: 30801
+  - target: { kind: Deployment, name: backend }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: { cpu: 100m, memory: 512Mi }
+          limits: { memory: 3Gi }
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: staging
+  - target: { kind: StatefulSet, name: postgres }
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 2Gi
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: { cpu: 50m, memory: 128Mi }
+          limits: { memory: 384Mi }
+
+images:
+  - name: ghcr.io/haddarhazem/pfa2-backend
+    newTag: 7d209d9fcb455f77729412ffe79c7d7cf3642d40

@@ -1,0 +1,6 @@
+# Cluster-wide building blocks the apps rely on.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - cluster-secret-store.yaml

@@ -3,7 +3,7 @@
 # The Service is named `db` on purpose: the backend's .env already points at
 # POSTGRES_HOST=db (the Compose service name), so the same Secret works here.
 # Credentials (POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB) come from the
-# `pfa2-env` Secret, created by hand from /opt/pfa2/.env; never stored in git.
+# `pfa2-env` Secret, synced from SSM Parameter Store by External Secrets.
 apiVersion: v1
 kind: Service
 metadata:

@@ -1,0 +1,30 @@
+# Production. Same name as the Application created by hand during the k3s
+# migration, so the root app adopts it instead of creating a second one.
+# Its image tag moves only through .github/workflows/promote.yml.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pfa2
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:haddarhazem/PFA2.git
+    targetRevision: develop
+    path: k8s/pfa2/overlays/production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: pfa2
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff: { duration: 15s, factor: 2, maxDuration: 3m }

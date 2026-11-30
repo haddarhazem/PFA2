@@ -68,7 +68,8 @@ jobs:
           echo "### Promoted \`$IMAGE:$SHA\` to \`:latest\`" >> "$GITHUB_STEP_SUMMARY"
 
   # ── Deploy target is chosen by the repository variable DEPLOY_TARGET ──
-  #   gitops  : commit the image tag to k8s/pfa2; Argo CD on k3s syncs it (pull-based)
+  #   gitops  : commit the image tag to the STAGING overlay; Argo CD syncs it.
+  #             Production moves only through promote.yml (approval required).
   #   aws-ssm : GitHub OIDC -> IAM role -> SSM Run Command on EC2 (no SSH, no keys)
   #   ssh     : plain SSH to any VPS (DigitalOcean, ...)
   #   unset   : image is promoted to :latest, deployment is skipped
@@ -86,25 +87,25 @@ jobs:
         with:
           ref: develop
 
-      - name: Point k8s/pfa2 at the tested image
+      - name: Point staging at the tested image
         run: |
           set -euo pipefail
-          FILE=k8s/pfa2/kustomization.yaml
+          FILE=k8s/pfa2/overlays/staging/kustomization.yaml
           CURRENT=$(yq '.images[] | select(.name == "ghcr.io/haddarhazem/pfa2-backend") | .newTag' "$FILE")
           if [ "$CURRENT" = "$SHA" ]; then
-            echo "k8s/pfa2 already runs $SHA, nothing to commit"
+            echo "staging already runs $SHA, nothing to commit"
             exit 0
           fi
           yq -i '(.images[] | select(.name == "ghcr.io/haddarhazem/pfa2-backend") | .newTag) = strenv(SHA)' "$FILE"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "deploy(k8s): backend ${SHA:0:12}"
+          git commit -am "deploy(staging): backend ${SHA:0:12}"
           # Pushes made with GITHUB_TOKEN never trigger other workflows: no CI loop.
           git push origin HEAD:develop
           {
-            echo "### GitOps release"
-            echo "\`k8s/pfa2\` now pins \`$IMAGE:$SHA\` (was \`${CURRENT:0:12}\`)."
-            echo "Argo CD syncs it within ~3 minutes; watch the \`pfa2\` app in the Argo CD UI."
+            echo "### GitOps release to staging"
+            echo "Staging now pins \`$IMAGE:$SHA\` (was \`${CURRENT:0:12}\`)."
+            echo "Argo CD syncs \`pfa2-staging\` within ~3 minutes. Check https://staging.invoicesapp.software, then run **Promote to production**."
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-aws:

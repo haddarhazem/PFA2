@@ -21,6 +21,10 @@ deleted or restarted (Argo CD does not sync what it cannot render), and D1 fixes
 Run the parts in order. **Laptop** = PowerShell in `C:\Dev\PFA2`; **server** = SSM
 session as `deploy`. Production keeps serving throughout; nothing restarts it.
 
+> **PowerShell quoting:** Windows PowerShell splits an argument that starts with `-` and contains
+> a `.` (`-backend-config=backend.hcl` reaches Terraform as `-backend-config=backend` + `.hcl`).
+> Wrap such arguments in single quotes, as the commands below do.
+
 ---
 
 ## Part A: remote state (laptop)
@@ -33,7 +37,7 @@ Note the `state_bucket` output (`pfa2-tfstate-<account id>`).
 
 **A2. Move the existing state into it.** Copy `backend.hcl.example` to `backend.hcl` and put the bucket name in it, then:
 ```powershell
-cd C:\Dev\PFA2\infra\terraform\aws; terraform init -backend-config=backend.hcl -migrate-state
+cd C:\Dev\PFA2\infra\terraform\aws; terraform init '-backend-config=backend.hcl' -migrate-state
 ```
 Answer `yes` to copy the state. Check it is complete:
 ```powershell
@@ -66,6 +70,12 @@ It prints the parameter names it wrote (never the values): `/pfa2/production/env
 `/pfa2/argocd/deploy-key`.
 
 Back on the laptop, set `allow_secret_seeding = false` and `terraform apply` (removes the write permission).
+
+**Seed before Part D.** An ExternalSecret whose parameters do not exist yet creates no Secret and
+only retries at its next refresh (15 minutes). If the pods were already waiting, force a retry:
+```bash
+kubectl -n pfa2-staging annotate externalsecret pfa2-env pfa2-firebase force-sync=$(date +%s) --overwrite
+```
 
 ## Part C: staging DNS and HTTPS
 
@@ -111,7 +121,8 @@ kubectl -n pfa2 delete secret pfa2-env pfa2-firebase && sleep 20 && kubectl -n p
 ```bash
 kubectl -n pfa2-staging get pods -w
 ```
-Then:
+If `postgres-0` waits on a missing `pfa2-env` Secret, the parameters were seeded after the first
+sync: run the `force-sync` command from Part B. Then:
 ```bash
 curl -s http://127.0.0.1:30801/api/v1/health; echo && curl -s https://staging.invoicesapp.software/api/v1/health; echo
 ```
@@ -123,7 +134,8 @@ cp /opt/pfa2/repo/deploy/monitoring/prometheus/prometheus.yml /opt/pfa2/monitori
 
 ## Part E: the release flow (GitHub)
 
-1. Settings → Environments → `production` → **Required reviewers**: add yourself.
+1. Settings → Environments → `production` → **Required reviewers**: add yourself. (On a free
+   account this option only exists for public repositories.)
 2. A push to `develop` touching `backend/` now ends with a `deploy(staging): backend <sha>` commit.
 3. Actions → **Promote to production** → Run workflow (empty input = what staging runs) → approve.
    It commits `promote(production): backend <sha>`; Argo CD rolls production.
@@ -139,7 +151,7 @@ application (which brings back External Secrets, the secret store, staging and p
 NGINX and Let's Encrypt for both domains.
 
 ```powershell
-terraform apply -replace="aws_instance.app"
+terraform apply '-replace=aws_instance.app'
 ```
 
 Not covered yet, plan for it before replacing a server that holds real data:

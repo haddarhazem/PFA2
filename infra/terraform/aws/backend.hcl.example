@@ -1,0 +1,4 @@
+# Copy to backend.hcl (git-ignored) and set the bucket from
+#   terraform -chdir=../bootstrap output -raw state_bucket
+# then: terraform init -backend-config=backend.hcl -migrate-state
+bucket = "pfa2-tfstate-123456789012"

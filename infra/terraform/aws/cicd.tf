@@ -77,3 +77,90 @@ resource "aws_iam_role_policy" "github_deploy" {
   role   = aws_iam_role.github_deploy.id
   policy = data.aws_iam_policy_document.github_deploy.json
 }
+
+# ── Terraform plan from CI ──
+# Pull requests and pushes get a real `terraform plan` against the live
+# account: read-only access everywhere, read/write only on the state object
+# and its lock file. Secret values stay unreadable even though ReadOnlyAccess
+# would otherwise include them.
+data "aws_iam_policy_document" "github_plan_assume" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [local.github_oidc_provider_arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "token.actions.githubusercontent.com:sub"
+      values = [
+        "repo:${var.github_repository}:pull_request",
+        "repo:${var.github_repository}:ref:refs/heads/develop",
+        "repo:${var.github_repository}:ref:refs/heads/main",
+      ]
+    }
+  }
+}
+
+resource "aws_iam_role" "github_plan" {
+  count                = var.tf_state_bucket == null ? 0 : 1
+  name                 = "${local.name}-github-terraform-plan"
+  assume_role_policy   = data.aws_iam_policy_document.github_plan_assume.json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy_attachment" "github_plan_readonly" {
+  count      = var.tf_state_bucket == null ? 0 : 1
+  role       = aws_iam_role.github_plan[0].name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}
+
+data "aws_iam_policy_document" "github_plan" {
+  count = var.tf_state_bucket == null ? 0 : 1
+
+  statement {
+    sid       = "ListStateBucket"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::${var.tf_state_bucket}"]
+  }
+
+  statement {
+    sid       = "ReadState"
+    actions   = ["s3:GetObject"]
+    resources = ["arn:aws:s3:::${var.tf_state_bucket}/production/terraform.tfstate"]
+  }
+
+  statement {
+    sid       = "LockState"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["arn:aws:s3:::${var.tf_state_bucket}/production/terraform.tfstate.tflock"]
+  }
+
+  statement {
+    sid    = "NoSecretValues"
+    effect = "Deny"
+    actions = [
+      "ssm:GetParameter",
+      "ssm:GetParameters",
+      "ssm:GetParametersByPath",
+      "secretsmanager:GetSecretValue",
+      "kms:Decrypt",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "github_plan" {
+  count  = var.tf_state_bucket == null ? 0 : 1
+  name   = "terraform-state-no-secrets"
+  role   = aws_iam_role.github_plan[0].id
+  policy = data.aws_iam_policy_document.github_plan[0].json
+}

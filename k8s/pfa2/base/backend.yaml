@@ -4,10 +4,11 @@
 # The NodePort is not open in the AWS security group (only 80/443 are), so it
 # is reachable from the node only. Host NGINX and certbot stay as they were.
 #
-# Secrets, created by hand on the server (never in git):
-#   pfa2-env       every key of /opt/pfa2/.env (JWT, Groq, Postgres, Firebase bucket...)
+# Secrets come from SSM Parameter Store through External Secrets
+# (external-secrets.yaml); nothing secret is stored in git:
+#   pfa2-env       every app setting (JWT, Groq, Postgres, Firebase bucket...)
 #   pfa2-firebase  the Firebase service-account JSON, mounted at /app/credentials
-#   ghcr-pull      registry credentials, only needed while the GHCR package is private
+# Node port: 30800 here (production); the staging overlay uses 30801.
 apiVersion: v1
 kind: Service
 metadata:

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Rendered by Terraform, run once by cloud-init as root.
+# Everything after this script is reconciled by Argo CD from git.
+set -euo pipefail
+export HOME=/root
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+export PATH="$PATH:/snap/bin"
+
+REGION="${aws_region}"
+PREFIX="${param_prefix}"
+REPO_URL="git@github.com:${github_repository}.git"
+BRANCH="${gitops_branch}"
+DEPLOY_USER="${deploy_user}"
+CHECKOUT=/opt/pfa2/repo
+KEY=/root/.ssh/argocd_pfa2
+
+log() { echo "[$(date -u +%H:%M:%S)] $*"; }
+
+retry() { # retry <attempts> <sleep> <command...>
+  local n=$1 s=$2
+  shift 2
+  for i in $(seq 1 "$n"); do
+    "$@" && return 0
+    log "attempt $i/$n failed: $*"
+    sleep "$s"
+  done
+  return 1
+}
+
+log "1/6 k3s ${k3s_version}"
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" \
+  INSTALL_K3S_EXEC="--disable=traefik --disable=servicelb --write-kubeconfig-mode=600" sh -
+retry 60 5 sh -c 'kubectl get nodes | grep -q " Ready"'
+
+install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 700 "/home/$DEPLOY_USER/.kube"
+install -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 600 "$KUBECONFIG" "/home/$DEPLOY_USER/.kube/config"
+grep -q KUBECONFIG "/home/$DEPLOY_USER/.bashrc" ||
+  echo 'export KUBECONFIG=$HOME/.kube/config' >> "/home/$DEPLOY_USER/.bashrc"
+
+log "2/6 read-only GitHub deploy key from SSM ($PREFIX/argocd/deploy-key)"
+install -d -m 700 /root/.ssh
+retry 30 10 aws ssm get-parameter --region "$REGION" --with-decryption \
+  --name "$PREFIX/argocd/deploy-key" --query Parameter.Value --output text > "$KEY"
+chmod 600 "$KEY"
+
+log "3/6 clone $REPO_URL ($BRANCH)"
+rm -rf "$CHECKOUT"
+retry 10 10 env GIT_SSH_COMMAND="ssh -i $KEY -o StrictHostKeyChecking=accept-new" \
+  git clone --depth 1 --branch "$BRANCH" "$REPO_URL" "$CHECKOUT"
+chown -R "$DEPLOY_USER:$DEPLOY_USER" "$CHECKOUT"
+
+log "4/6 Argo CD"
+retry 5 15 kubectl apply -k "$CHECKOUT/k8s/argocd" --server-side --force-conflicts
+kubectl -n argocd rollout status deploy/argocd-repo-server --timeout=10m
+kubectl -n argocd rollout status deploy/argocd-server --timeout=10m
+
+kubectl -n argocd create secret generic repo-pfa2 \
+  --from-literal=type=git --from-literal=url="$REPO_URL" \
+  --from-file=sshPrivateKey="$KEY" --dry-run=client -o yaml |
+  kubectl label --local -f - argocd.argoproj.io/secret-type=repository -o yaml |
+  kubectl apply -f -
+
+log "5/6 root application (app of apps): Argo CD takes over from here"
+kubectl apply -f "$CHECKOUT/k8s/argocd/root.yaml"
+
+log "6/6 HTTPS for ${domain} and ${staging_domain}"
+# Needs DNS pointing at the Elastic IP, which may be attached a moment after boot.
+retry 30 20 certbot --nginx --non-interactive --agree-tos --redirect \
+  -m "${acme_email}" -d "${domain}" -d "${staging_domain}" ||
+  log "certbot failed: check DNS, then rerun the certbot command by hand"
+
+log "done"

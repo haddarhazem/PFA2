@@ -1,0 +1,14 @@
+# Everything shared by staging and production. An overlay sets the
+# namespace, the image tag, the secret paths and its own sizing.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: pfa2
+    includeSelectors: false
+
+resources:
+  - external-secrets.yaml
+  - postgres.yaml
+  - backend.yaml

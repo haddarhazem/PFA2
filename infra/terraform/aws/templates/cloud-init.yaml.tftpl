@@ -1,0 +1,76 @@
+#cloud-config
+# First boot of the PFA2 server, from a blank Ubuntu image to a running,
+# GitOps-managed platform with no manual step:
+#   packages + hardening -> k3s -> Argo CD (app of apps) -> HTTPS
+# Secrets are not in here: the node reads them from SSM Parameter Store
+# (${param_prefix}/...) with its instance role. See docs/rebuild-server.md.
+
+package_update: true
+package_upgrade: true
+
+packages:
+  - ca-certificates
+  - curl
+  - git
+  - jq
+  - nginx
+  - certbot
+  - python3-certbot-nginx
+  - fail2ban
+  - unattended-upgrades
+
+snap:
+  commands:
+    - snap install aws-cli --classic
+
+users:
+  - name: ${deploy_user}
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ${ssh_public_key}
+
+write_files:
+  # SSH hardening: keys only, no root login
+  - path: /etc/ssh/sshd_config.d/99-hardening.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      MaxAuthTries 3
+
+  # Automatic security updates
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+  # Reverse proxy, HTTP only at first: certbot adds HTTPS and the redirect
+  - path: /etc/nginx/sites-available/pfa2
+    content: |
+      ${indent(6, nginx_site)}
+
+  - path: /usr/local/sbin/pfa2-bootstrap-cluster.sh
+    permissions: "0750"
+    content: |
+      ${indent(6, bootstrap_script)}
+
+runcmd:
+  # Swap: Docling/OCR model loading can spike memory
+  - fallocate -l ${swap_size_gb}G /swapfile
+  - chmod 600 /swapfile
+  - mkswap /swapfile
+  - swapon /swapfile
+  - echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+  - mkdir -p /opt/pfa2 && chown ${deploy_user}:${deploy_user} /opt/pfa2
+  - rm -f /etc/nginx/sites-enabled/default
+  - ln -sf /etc/nginx/sites-available/pfa2 /etc/nginx/sites-enabled/pfa2
+  - systemctl enable --now fail2ban nginx
+  - nginx -t && systemctl reload nginx
+  - systemctl restart ssh
+
+  # k3s, Argo CD, root app, then TLS. Log: /var/log/pfa2-bootstrap.log
+  - /usr/local/sbin/pfa2-bootstrap-cluster.sh > /var/log/pfa2-bootstrap.log 2>&1

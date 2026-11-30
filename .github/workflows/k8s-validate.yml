@@ -1,7 +1,7 @@
 name: Kubernetes manifests
 
-# Render the kustomizations and validate every object against the Kubernetes
-# schemas before Argo CD ever sees them.
+# Render every kustomization and validate each object against the Kubernetes
+# schemas (and, for CRDs, the community catalog) before Argo CD sees it.
 on:
   pull_request:
     branches: [develop, main]
@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KUBECONFORM_VERSION: v0.6.7
+      # CRD schemas (Argo CD Application, ExternalSecret, ClusterSecretStore)
+      CRD_CATALOG: https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
     steps:
       - uses: actions/checkout@v4
 
@@ -26,12 +28,32 @@ jobs:
           curl -sSfL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
             | tar -xz -C /usr/local/bin kubeconform
 
-      - name: Render and validate the app (k8s/pfa2)
-        run: kubectl kustomize k8s/pfa2 | kubeconform -strict -summary -
+      - name: App overlays (production, staging)
+        run: |
+          for overlay in production staging; do
+            echo "── $overlay"
+            kubectl kustomize "k8s/pfa2/overlays/$overlay" |
+              kubeconform -strict -summary -schema-location default -schema-location "$CRD_CATALOG" -ignore-missing-schemas -
+          done
 
-      - name: Render and validate Argo CD (k8s/argocd)
-        # Argo CD's own CRDs have no schema in the default catalog
-        run: kubectl kustomize k8s/argocd | kubeconform -summary -ignore-missing-schemas -
+      - name: Staging and production must differ only where intended
+        run: |
+          # Rendered to files first: `kubectl ... | grep -q` can die of SIGPIPE under pipefail
+          kubectl kustomize k8s/pfa2/overlays/production > prod.yaml
+          kubectl kustomize k8s/pfa2/overlays/staging > staging.yaml
+          [ "$(grep -c '^kind:' prod.yaml)" = "$(grep -c '^kind:' staging.yaml)" ]
+          grep -q 'nodePort: 30800' prod.yaml
+          grep -q 'nodePort: 30801' staging.yaml
+          if grep -q '/pfa2/production/' staging.yaml; then echo "::error::staging reads production secrets"; exit 1; fi
+          if grep -q '/pfa2/staging/' prod.yaml; then echo "::error::production reads staging secrets"; exit 1; fi
 
-      - name: Validate the Application
-        run: kubeconform -summary -ignore-missing-schemas k8s/argocd/application.yaml
+      - name: Platform and Argo CD
+        run: |
+          kubectl kustomize k8s/platform |
+            kubeconform -summary -schema-location default -schema-location "$CRD_CATALOG" -ignore-missing-schemas -
+          kubectl kustomize k8s/argocd | kubeconform -summary -ignore-missing-schemas -
+
+      - name: Applications (app of apps)
+        run: |
+          kubeconform -summary -schema-location default -schema-location "$CRD_CATALOG" -ignore-missing-schemas \
+            k8s/apps/*.yaml k8s/argocd/root.yaml

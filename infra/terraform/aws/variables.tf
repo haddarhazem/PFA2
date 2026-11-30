@@ -124,3 +124,57 @@ variable "offline_plan" {
   type        = bool
   default     = false
 }
+
+variable "tf_state_bucket" {
+  description = "State bucket created by ../bootstrap. When set, a read-only IAM role lets CI run real plans."
+  type        = string
+  default     = null
+}
+
+# ── Platform bootstrap (cloud-init) ──
+variable "domain_name" {
+  description = "Production domain; its A record points at the Elastic IP."
+  type        = string
+  default     = "invoicesapp.software"
+}
+
+variable "staging_subdomain" {
+  description = "Staging lives at <staging_subdomain>.<domain_name> (A record on the same IP)."
+  type        = string
+  default     = "staging"
+}
+
+variable "acme_email" {
+  description = "Let's Encrypt account email. Defaults to budget_alert_email."
+  type        = string
+  default     = null
+}
+
+variable "k3s_version" {
+  description = "k3s release installed on a fresh server (pinned for reproducible rebuilds)."
+  type        = string
+  default     = "v1.37.2+k3s1"
+}
+
+variable "gitops_branch" {
+  description = "Branch Argo CD follows."
+  type        = string
+  default     = "develop"
+}
+
+variable "param_prefix" {
+  description = "SSM Parameter Store path holding the platform's secrets."
+  type        = string
+  default     = "/pfa2"
+
+  validation {
+    condition     = can(regex("^/[a-z0-9-]+$", var.param_prefix))
+    error_message = "param_prefix must look like /name."
+  }
+}
+
+variable "allow_secret_seeding" {
+  description = "Temporarily let the server write its own parameters (one-time migration)."
+  type        = bool
+  default     = false
+}

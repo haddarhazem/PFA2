@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.6.0"
+  required_version = ">= 1.10.0" # use_lockfile
 
   required_providers {
     aws = {
@@ -8,15 +8,16 @@ terraform {
     }
   }
 
-  # Remote state (recommended). Create the bucket once, then uncomment:
-  #
-  # backend "s3" {
-  #   bucket       = "pfa2-terraform-state-<account-id>"
-  #   key          = "production/terraform.tfstate"
-  #   region       = "eu-west-3"
-  #   encrypt      = true
-  #   use_lockfile = true # S3-native state locking, no DynamoDB table needed
-  # }
+  # Remote state in S3, created by ../bootstrap. Partial configuration: the
+  # bucket name (it contains the AWS account ID) stays out of git.
+  #   terraform init -backend-config=backend.hcl        (locally)
+  #   -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" (CI)
+  backend "s3" {
+    key          = "production/terraform.tfstate"
+    region       = "eu-north-1"
+    encrypt      = true
+    use_lockfile = true # S3-native state locking, no DynamoDB table needed
+  }
 }
 
 provider "aws" {

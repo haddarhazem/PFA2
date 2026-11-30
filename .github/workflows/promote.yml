@@ -1,0 +1,89 @@
+name: Promote to production
+
+# Releases to production are a reviewed copy of what already runs in staging:
+#   1. pick the image (default: the tag staging runs now)
+#   2. the `production` environment gate asks a reviewer to approve
+#   3. the tag is committed to k8s/pfa2/overlays/production; Argo CD rolls it out
+# Rollback = run this again with an older image tag. Every release and
+# rollback is a commit, so git history is the release log.
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Commit SHA of a CI-built image. Empty = the tag staging runs now."
+        required: false
+        default: ""
+
+concurrency:
+  group: promote-production
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/pfa2-backend
+  STAGING: k8s/pfa2/overlays/staging/kustomization.yaml
+  PRODUCTION: k8s/pfa2/overlays/production/kustomization.yaml
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    environment: production # add required reviewers on this environment
+    permissions:
+      contents: write
+      packages: read
+
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@v4
+        with:
+          ref: develop
+
+      - name: Choose the image
+        id: pick
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          set -euo pipefail
+          sel='.images[] | select(.name == "ghcr.io/haddarhazem/pfa2-backend") | .newTag'
+          STAGING_TAG=$(yq "$sel" "$STAGING")
+          PROD_TAG=$(yq "$sel" "$PRODUCTION")
+          TAG="${INPUT_TAG:-$STAGING_TAG}"
+          if ! [[ "$TAG" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::image_tag must be a full 40-character commit SHA, got '$TAG'"
+            exit 1
+          fi
+          if [ -n "$INPUT_TAG" ] && [ "$INPUT_TAG" != "$STAGING_TAG" ]; then
+            echo "::warning::Promoting $TAG, which is not what staging runs ($STAGING_TAG). Fine for a rollback."
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prod=$PROD_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check the image exists
+        run: docker buildx imagetools inspect "$IMAGE:${{ steps.pick.outputs.tag }}" | head -5
+
+      - name: Commit the production tag
+        env:
+          TAG: ${{ steps.pick.outputs.tag }}
+          PREV: ${{ steps.pick.outputs.prod }}
+        run: |
+          set -euo pipefail
+          if [ "$TAG" = "$PREV" ]; then
+            echo "Production already runs $TAG"
+            exit 0
+          fi
+          yq -i '(.images[] | select(.name == "ghcr.io/haddarhazem/pfa2-backend") | .newTag) = strenv(TAG)' "$PRODUCTION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "promote(production): backend ${TAG:0:12} (was ${PREV:0:12})"
+          git push origin HEAD:develop
+          {
+            echo "### Promoted to production"
+            echo "\`$IMAGE:$TAG\` (was \`${PREV:0:12}\`). Argo CD rolls out \`pfa2\` within ~3 minutes."
+          } >> "$GITHUB_STEP_SUMMARY"
